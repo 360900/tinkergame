@@ -60,3 +60,57 @@ function getSeasonalGreeting {
 	fi
 }
 
+
+# Succeeds when version A is newer than version B ("v1.2.3" or
+# "v1.2.3-beta.4"; a final release is newer than its prereleases).
+function tgVersionNewer {
+	local A="${1#v}" B="${2#v}" ACORE BCORE APRE BPRE
+	ACORE="${A%%-*}"; BCORE="${B%%-*}"
+	[ "$A" != "$ACORE" ] && APRE="${A#*-}"
+	[ "$B" != "$BCORE" ] && BPRE="${B#*-}"
+
+	if [ "$ACORE" != "$BCORE" ]; then
+		[ "$(printf '%s\n%s\n' "$ACORE" "$BCORE" | sort -V | tail -n1)" == "$ACORE" ]
+	elif [ "$APRE" == "$BPRE" ]; then
+		return 1
+	elif [ -z "$APRE" ]; then
+		return 0
+	elif [ -z "$BPRE" ]; then
+		return 1
+	else
+		[ "$(printf '%s\n%s\n' "$APRE" "$BPRE" | sort -V | tail -n1)" == "$APRE" ]
+	fi
+}
+
+# Prints the newest known TinkerGame release when it is newer than the
+# running one. Uses the cache written by checkTgUpdate, never the network.
+function getTgUpdate {
+	local TGLATEST
+	[ "$CHECKTGUPDATE" == "1" ] || return 1
+	[ -f "$TGLATESTFILE" ] || return 1
+	TGLATEST="$(head -n1 "$TGLATESTFILE")"
+	[ -n "$TGLATEST" ] && tgVersionNewer "$TGLATEST" "$PROGVERS" && echo "$TGLATEST"
+}
+
+# At most once a day, ask GitHub for the newest TinkerGame release and
+# notify when it is newer than the running version.
+function checkTgUpdate {
+	local TGLATEST
+	[ "$CHECKTGUPDATE" == "1" ] || return 0
+	if [ -f "$TGLATESTFILE" ] && ! test "$(find "$TGLATESTFILE" -mmin +1440)"; then
+		writelog "SKIP" "${FUNCNAME[0]} - Checked for a new $PROGNAME release less than a day ago"
+		return 0
+	fi
+
+	mkProjDir "${TGLATESTFILE%/*}"
+	TGLATEST="$("$WGET" -q --timeout=10 "${AGHURL}/repos/${PROJECTPAGE#"$GHURL/"}/releases/latest" -O - 2>/dev/null | grep -o '"tag_name": *"[^"]*"' | head -n1 | cut -d '"' -f4)"
+	# an empty file still counts as today's check, so being offline costs no time on every launch
+	printf '%s\n' "$TGLATEST" > "$TGLATESTFILE"
+
+	if [ -n "$TGLATEST" ] && tgVersionNewer "$TGLATEST" "$PROGVERS"; then
+		writelog "INFO" "${FUNCNAME[0]} - $PROGNAME $TGLATEST is available, running $PROGVERS"
+		notiShow "$(strFix "$NOTY_TGUPDATE" "$PROGNAME" "$TGLATEST")"
+	else
+		writelog "INFO" "${FUNCNAME[0]} - No newer $PROGNAME release than $PROGVERS found"
+	fi
+}

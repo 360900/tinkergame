@@ -481,6 +481,7 @@ function prepareLaunch {
 	autoBumpGE
 	autoBumpProton
 	autoBumpReShade
+	checkTgUpdate &
 
 	if [ "$ISGAME" -eq 2 ] && [ "$HAVEINPROTON" -eq 0 ]; then
 		FIRSTGAMEUSEPROTON="$USEPROTON"

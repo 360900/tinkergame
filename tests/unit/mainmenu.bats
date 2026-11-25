@@ -535,6 +535,23 @@ mm_output() {
 	[ "$(grep -cF -- 'editable config files' "$STUB_YAD_LOG")" -eq 0 ]
 }
 
+@test "mainmenu: header tells about a newer release" {
+	checkTgUpdate() { :; }
+	PROGVERS="v0.2.0-beta.2"
+	CHECKTGUPDATE=1
+	TGLATESTFILE="$BATS_TEST_TMPDIR/tinkergame-latest.txt"
+	GUI_TGUPDATE="XXX YYY is out."
+	GUI_TGUPDATEHOW="What's new"
+	printf 'v0.2.0-beta.3\n' >"$TGLATESTFILE"
+	run MainMenu "12345"
+	grep -qF -- "<b>TinkerGame v0.2.0-beta.3 is out.</b> <a href='https://github.com/360900/tinkergame/releases/latest'>What's new</a>" "$STUB_YAD_LOG"
+
+	: >"$STUB_YAD_LOG"
+	printf 'v0.2.0-beta.2\n' >"$TGLATESTFILE"
+	run MainMenu "12345"
+	[ "$(grep -cF -- 'is out.' "$STUB_YAD_LOG")" -eq 0 ]
+}
+
 @test "mainmenu: config file count is shown when there are config files" {
 	CfgFiles=(a b c)
 	GUI_EDITABLECFGS="editable config files found"

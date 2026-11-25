@@ -421,6 +421,12 @@ function MainMenu {
 	TT_OPENURL=""
 	TT_GAFI=""
 
+	MMTGUPDATE="$(getTgUpdate)"
+	if [ -n "$MMTGUPDATE" ]; then
+		SETHEAD="${SETHEAD}\n<b>$(strFix "$GUI_TGUPDATE" "$PROGNAME" "$MMTGUPDATE")</b> <a href='${PROJECTPAGE}/releases/latest'>${GUI_TGUPDATEHOW}</a>"
+	fi
+	checkTgUpdate &
+
 	# Last played date/time
 	if [ -n "$LAPL" ]; then
 		writelog "INFO" "${FUNCNAME[0]} - Game Info Gotten!"

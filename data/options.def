@@ -75,6 +75,7 @@ global	STLEDITOR	$(command -v "geany")	$DESC_STLEDITOR
 global	MAXASK	3	$DESC_MAXASK
 global	BROWSER	$(command -v "firefox")	$DESC_BROWSER
 global	USENOTIFIER	1	$DESC_USENOTIFIER
+global	CHECKTGUPDATE	1	$DESC_CHECKTGUPDATE
 global	NOTY	$(command -v "notify-send")	$DESC_NOTY
 global	NOTYARGS	-i $STLICON -a $PROGNAME	$DESC_NOTYARGS
 global	NETMON	$(command -v "netstat")	$DESC_NETMON

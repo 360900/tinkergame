@@ -70,6 +70,7 @@ function setDefaultCfgValues {
 		if [ -z "$MAXASK" ]; then		MAXASK="3"; fi
 		if [ -z "$BROWSER" ]; then		BROWSER="$(command -v "firefox")"; fi
 		if [ -z "$USENOTIFIER" ]; then		USENOTIFIER="1"; fi
+		if [ -z "$CHECKTGUPDATE" ]; then		CHECKTGUPDATE="1"; fi
 		if [ -z "$NOTY" ]; then		NOTY="$(command -v "notify-send")"; fi
 		if [ -z "$NOTYARGS" ]; then		NOTYARGS="-i $STLICON -a $PROGNAME"; fi
 		if [ -z "$NETMON" ]; then		NETMON="$(command -v "netstat")"; fi
