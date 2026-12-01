@@ -160,3 +160,10 @@ EOF
 	grep -q '^FOO="same"$' "$BATS_TEST_TMPDIR/conf"
 	[ ! -f "$FUPDATE" ]
 }
+
+@test "cleanDropDown: puts the current value first and drops only its exact match" {
+	[ "$(cleanDropDown "5" "0!5!10!15!20")" = "5!0!10!15!20" ]
+	[ "$(cleanDropDown "20" "none!30!120!240")" = "20!none!30!120!240" ]
+	[ "$(cleanDropDown "fsr" "none!linear!fsr!nis")" = "fsr!none!linear!nis" ]
+	[ "$(cleanDropDown "" "a!!b")" = "!a!b" ]
+}

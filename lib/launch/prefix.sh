@@ -1175,14 +1175,17 @@ function WinetricksPick {
 	fi
 }
 
+# yad combobox list: the current value first, then every other '!' separated option
 function cleanDropDown {
-	CURSEL="$1"
-	OPTIONS="$2"
-
-	FILTOPTS="${OPTIONS//\!$CURSEL\!/\!}"
-	FILTOPTS="!${FILTOPTS//$CURSEL\!/\!}"
-	FILTOPTS="${FILTOPTS//\!\!/\!}"
-	echo "$CURSEL$FILTOPTS"
+	local OPT OUT="$1"
+	local -a OPTS
+	IFS='!' read -r -a OPTS <<< "$2"
+	for OPT in "${OPTS[@]}"; do
+		if [ -n "$OPT" ] && [ "$OPT" != "$1" ]; then
+			OUT+="!$OPT"
+		fi
+	done
+	echo "$OUT"
 }
 
 function chooseWinetricksPrefix {
