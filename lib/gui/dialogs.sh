@@ -245,4 +245,34 @@ function askSettings {
 	fi
 }
 
-# create project dir $1 - no idea what the former arg2 was good for :)
+# Popup about release $1, with a button that installs it when TinkerGame can update itself.
+function tgUpdateDialog {
+	local TAG="$1" TITLE="${PROGNAME}-Update" TXT CMD RC=0
+	local -a BUTS=(--button="$BUT_LATER":1)
+	TXT="<b>$(strFix "$GUI_TGUPDATE" "$PROGNAME" "$TAG")</b> <a href='${PROJECTPAGE}/releases/latest'>${GUI_TGUPDATEHOW}</a>\n\n"
+	if tgInstallMethod; then
+		CMD="$(tgUpdateCmd "$TAG")"
+		CMD="${CMD//&/\&amp;}"
+		CMD="${CMD//</\&lt;}"
+		CMD="${CMD//>/\&gt;}"
+		TXT+="$GUI_TGUPDATECMD\n<tt><small>${CMD//$'\n'/\\n}</small></tt>"
+		BUTS+=(--button="$BUT_TGUPDATE":0)
+	else
+		TXT+="$GUI_TGUPDATENOAUTO"
+	fi
+
+	"$YAD" --window-icon="$STLICON" --title="$TITLE" --on-top --center --width=500 --borders=16 \
+		--text="$TXT" "${WINDECO[@]}" "${BUTS[@]}" >/dev/null 2>&1 || RC=$?
+	if [ "$RC" -ne 0 ] || [ -z "$TGUPMETHOD" ]; then
+		writelog "INFO" "${FUNCNAME[0]} - Not updating to $TAG now"
+		return 0
+	fi
+
+	if StatusWindow "$(strFix "$GUI_TGUPDATING" "$PROGNAME" "$TAG")" tgSelfUpdate "Update" "$TAG"; then
+		TXT="$(strFix "$GUI_TGUPDATED" "$PROGNAME" "$TAG")"
+	else
+		TXT="$(strFix "$GUI_TGUPDATEFAIL" "$TGUPDLOG")"
+	fi
+	"$YAD" --window-icon="$STLICON" --title="$TITLE" --on-top --center --width=500 --borders=16 \
+		--text="$TXT" "${WINDECO[@]}" --button="$BUT_DONE":0 >/dev/null 2>&1 || :
+}

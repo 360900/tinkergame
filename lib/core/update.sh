@@ -104,6 +104,8 @@ function checkTgUpdate {
 
 	mkProjDir "${TGLATESTFILE%/*}"
 	TGLATEST="$("$WGET" -q --timeout=10 "${AGHURL}/repos/${PROJECTPAGE#"$GHURL/"}/releases/latest" -O - 2>/dev/null | grep -o '"tag_name": *"[^"]*"' | head -n1 | cut -d '"' -f4)"
+	# it ends up in URLs, file names and dialog markup
+	[[ "$TGLATEST" =~ ^v[0-9][0-9A-Za-z.-]*$ ]] || TGLATEST=""
 	# an empty file still counts as today's check, so being offline costs no time on every launch
 	printf '%s\n' "$TGLATEST" > "$TGLATESTFILE"
 
@@ -113,4 +115,73 @@ function checkTgUpdate {
 	else
 		writelog "INFO" "${FUNCNAME[0]} - No newer $PROGNAME release than $PROGVERS found"
 	fi
+}
+
+# Sets TGUPMETHOD to how this copy was installed (git, pacman, user or root)
+# and TGUPDIR to its checkout or prefix. Fails when TinkerGame can't update it.
+function tgInstallMethod {
+	TGUPMETHOD=""
+	TGUPDIR="${TG_LIBDIR%/lib}"
+	if [ -d "$TGUPDIR/.git" ]; then
+		TGUPMETHOD="git"
+	elif command -v pacman >/dev/null && pacman -Qqo "$TG_ENTRYPOINT" &>/dev/null; then
+		command -v makepkg >/dev/null && command -v pkexec >/dev/null && TGUPMETHOD="pacman"
+	elif { command -v dpkg >/dev/null && dpkg -S "$TG_ENTRYPOINT" &>/dev/null; } || { command -v rpm >/dev/null && rpm -qf "$TG_ENTRYPOINT" &>/dev/null; }; then
+		: # owned by another package manager
+	elif [ "$TGUPDIR" != "${TGUPDIR%/share/tinkergame}" ] && command -v make >/dev/null; then
+		TGUPDIR="${TGUPDIR%/share/tinkergame}"
+		if [ -w "$TGUPDIR/bin" ] && [ -w "$TGUPDIR/share/tinkergame" ]; then
+			TGUPMETHOD="user"
+		elif command -v pkexec >/dev/null; then
+			TGUPMETHOD="root"
+		fi
+	fi
+	writelog "INFO" "${FUNCNAME[0]} - Install method '${TGUPMETHOD:-none}' in '$TGUPDIR'"
+	[ -n "$TGUPMETHOD" ]
+}
+
+# Prints the commands tgSelfUpdate runs for release $1.
+function tgUpdateCmd {
+	local DIR="${TGUPDIR/#"$HOME"/"~"}" DL="wget $PROJECTPAGE/archive/refs/tags/$1.tar.gz"
+	case "$TGUPMETHOD" in
+		git)	echo "git -C $DIR pull --ff-only" ;;
+		pacman)	printf '%s\n' "$DL" "makepkg -fd" "pkexec pacman -U tinkergame-*.pkg.tar.*" ;;
+		user)	printf '%s\n' "$DL" "make install PREFIX=$DIR" ;;
+		root)	printf '%s\n' "$DL" "pkexec make install PREFIX=$DIR" ;;
+	esac
+}
+
+# Installs release $1 the way tgInstallMethod found, logging to TGUPDLOG.
+function tgSelfUpdate {
+	local TAG="$1" WORK RC=0
+	TGUPDLOG="$STLSHM/${FUNCNAME[0]}.log"
+	writelog "INFO" "${FUNCNAME[0]} - Updating to $TAG via '$TGUPMETHOD', log in '$TGUPDLOG'"
+	if [ "$TGUPMETHOD" == "git" ]; then
+		gitUpdate "$TGUPDIR" "$PROJECTPAGE" || RC=$?
+		cat "$STLSHM"/gitUpdate*-"${TGUPDIR##*/}" > "$TGUPDLOG" 2>/dev/null
+		return "$RC"
+	fi
+
+	mkProjDir "$STLDLDIR"
+	WORK="$(mktemp -d "$STLDLDIR/tinkergame-update.XXXXXX")" || return 1
+	(
+		set -e
+		cd "$WORK"
+		# named like the PKGBUILD source, so makepkg takes it instead of downloading again
+		"$WGET" -q "$PROJECTPAGE/archive/refs/tags/$TAG.tar.gz" -O "$TAG.tar.gz"
+		mkdir tg
+		tar -xzf "$TAG.tar.gz" -C tg --strip-components=1
+		case "$TGUPMETHOD" in
+			pacman)
+				cp tg/packaging/arch/PKGBUILD .
+				PKGDEST="$WORK/pkg" makepkg -fd --noconfirm
+				pkexec pacman -U --noconfirm "$WORK"/pkg/tinkergame-[0-9]*.pkg.tar.*
+				;;
+			user) make -C tg install PREFIX="$TGUPDIR" ;;
+			root) pkexec "$(command -v make)" -C "$WORK/tg" install PREFIX="$TGUPDIR" ;;
+		esac
+	) &> "$TGUPDLOG" || RC=$?
+	rm -rf "$WORK"
+	writelog "INFO" "${FUNCNAME[0]} - Finished with exit code $RC"
+	return "$RC"
 }

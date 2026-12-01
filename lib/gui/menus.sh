@@ -421,9 +421,11 @@ function MainMenu {
 	TT_OPENURL=""
 	TT_GAFI=""
 
+	# once per run: the menu is reopened after every submenu
 	MMTGUPDATE="$(getTgUpdate)"
-	if [ -n "$MMTGUPDATE" ]; then
-		SETHEAD="${SETHEAD}\n<b>$(strFix "$GUI_TGUPDATE" "$PROGNAME" "$MMTGUPDATE")</b> <a href='${PROJECTPAGE}/releases/latest'>${GUI_TGUPDATEHOW}</a>"
+	if [ -n "$MMTGUPDATE" ] && [ -z "$TGUPDASKED" ]; then
+		TGUPDASKED=1
+		tgUpdateDialog "$MMTGUPDATE"
 	fi
 	checkTgUpdate &
 

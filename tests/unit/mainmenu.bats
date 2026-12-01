@@ -535,21 +535,24 @@ mm_output() {
 	[ "$(grep -cF -- 'editable config files' "$STUB_YAD_LOG")" -eq 0 ]
 }
 
-@test "mainmenu: header tells about a newer release" {
+@test "mainmenu: a newer release pops up once per run" {
 	checkTgUpdate() { :; }
+	tgUpdateDialog() { echo "$1" >>"$BATS_TEST_TMPDIR/popup"; }
 	PROGVERS="v0.2.0-beta.2"
 	CHECKTGUPDATE=1
 	TGLATESTFILE="$BATS_TEST_TMPDIR/tinkergame-latest.txt"
-	GUI_TGUPDATE="XXX YYY is out."
-	GUI_TGUPDATEHOW="What's new"
-	printf 'v0.2.0-beta.3\n' >"$TGLATESTFILE"
-	run MainMenu "12345"
-	grep -qF -- "<b>TinkerGame v0.2.0-beta.3 is out.</b> <a href='https://github.com/360900/tinkergame/releases/latest'>What's new</a>" "$STUB_YAD_LOG"
-
-	: >"$STUB_YAD_LOG"
 	printf 'v0.2.0-beta.2\n' >"$TGLATESTFILE"
 	run MainMenu "12345"
-	[ "$(grep -cF -- 'is out.' "$STUB_YAD_LOG")" -eq 0 ]
+	[ ! -f "$BATS_TEST_TMPDIR/popup" ]
+
+	printf 'v0.2.0-beta.3\n' >"$TGLATESTFILE"
+	# Play returns from the menu instead of exiting
+	export STUB_YAD_RC=16
+	startSteamGame() { :; }
+	mm_twice() { MainMenu "12345"; MainMenu "12345"; echo twice; }
+	run mm_twice
+	[ "${lines[-1]}" = "twice" ]
+	[ "$(cat "$BATS_TEST_TMPDIR/popup")" = "v0.2.0-beta.3" ]
 }
 
 @test "mainmenu: config file count is shown when there are config files" {
