@@ -12,9 +12,9 @@ function gitUpdate {
 		writelog "INFO" "${FUNCNAME[0]} - Pulling '$GITURL' update in '$GITDIR'"
 
 		if [ "$ONSTEAMDECK" -eq 1 ]; then
-			LD_PRELOAD="/usr/lib/libcurl.so.4" "$GIT" --work-tree="$GITDIR" --git-dir="$GITDIR/.git" pull --rebase=false &> "$STLSHM/${FUNCNAME[0]}-SteamDeck-${GITDIR##*/}"
+			LD_PRELOAD="/usr/lib/libcurl.so.4" "$GIT" --work-tree="$GITDIR" --git-dir="$GITDIR/.git" pull --ff-only &> "$STLSHM/${FUNCNAME[0]}-SteamDeck-${GITDIR##*/}"
 		else
-			"$GIT" --work-tree="$GITDIR" --git-dir="$GITDIR/.git" pull --rebase=false &> "$STLSHM/${FUNCNAME[0]}-${GITDIR##*/}"
+			"$GIT" --work-tree="$GITDIR" --git-dir="$GITDIR/.git" pull --ff-only &> "$STLSHM/${FUNCNAME[0]}-${GITDIR##*/}"
 		fi
 	else
 		mkProjDir "$GITDIR"
