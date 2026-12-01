@@ -171,7 +171,7 @@ function prepareGUI {
 	TGSCRH=""
 	# 'read' returns 1 on empty input (no workarea property), so both reads
 	# are failure-safe
-	read -r TGSCRW TGSCRH < <("$XPROP" -root _NET_WORKAREA 2>/dev/null | awk '{ gsub(/,/, ""); if (NF >= 6) { print $5, $6; exit } }') || true
+	read -r TGSCRW TGSCRH < <("$XPROP" -root _NET_WORKAREA 2>/dev/null | awk '{ gsub(/,/, ""); if (NF >= 6 && $5 ~ /^[0-9]+$/ && $6 ~ /^[0-9]+$/) { print $5, $6; exit } }') || true
 	if [ -z "$TGSCRW" ] || [ -z "$TGSCRH" ] || [ "$TGSCRW" -eq 0 ] || [ "$TGSCRH" -eq 0 ]; then
 		TGSCRW=""
 		TGSCRH=""
