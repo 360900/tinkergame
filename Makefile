@@ -73,6 +73,8 @@ else
 	@echo "Registering TinkerGame as a Steam compatibility tool"
 	@if [ -n "$$SUDO_USER" ] && [ "$$SUDO_USER" != "root" ]; then \
 		REGCMD="sudo -u $$SUDO_USER"; \
+	elif [ -n "$$PKEXEC_UID" ] && [ "$$PKEXEC_UID" != "0" ]; then \
+		REGCMD="runuser -u $$(id -nu "$$PKEXEC_UID") --"; \
 	else \
 		REGCMD=""; \
 	fi; \
