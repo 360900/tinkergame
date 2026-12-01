@@ -31,6 +31,9 @@ wiki page with the F1 key.
 - Proton and Wine selection, downloads, and prefix tools, with GE-Proton and
   CachyOS Proton kept up to date automatically.
 - Gamescope, MangoHud, GameMode, DXVK, VKD3D, FSR, and related options.
+- Frame generation and upscaling for any Vulkan game through
+  [MAKO](https://github.com/eugeniosegala/MAKO), installed and updated on
+  first use.
 - Mod Organizer 2, Vortex, ReShade, Special K, Hedge Mod Manager, and other
   integrations.
 - Native Linux game support through a Steam launch option.
@@ -92,11 +95,9 @@ Enable the switcheroo-control service if your distribution does not:
 (toggling open windows, picking or focusing the game window, IGCS, the UUU
 patch, side-by-side VR and pausing from the tray icon) are skipped.
 
-[MAKO](https://github.com/eugeniosegala/MAKO) is optional. It adds frame
-generation and scaling for any Vulkan game. It is not in the distribution
-repositories: install it from its
-[releases](https://github.com/eugeniosegala/MAKO/releases), or on Arch from the
-AUR packages `mako-render` and `lib32-mako-render`.
+Frame generation needs an x86_64 system. TinkerGame installs MAKO Renderer
+into `~/.local` the first time a game uses it and keeps it up to date. An
+installed `mako-render` package or MAKO Decky is used as is.
 
 [Protontricks](https://github.com/Matoking/protontricks) is optional. The
 Install Windows components tool uses it to open Winetricks with the game's
