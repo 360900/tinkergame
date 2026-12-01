@@ -89,7 +89,12 @@ function getTgUpdate {
 	[ "$CHECKTGUPDATE" == "1" ] || return 1
 	[ -f "$TGLATESTFILE" ] || return 1
 	TGLATEST="$(head -n1 "$TGLATESTFILE")"
-	[ -n "$TGLATEST" ] && tgVersionNewer "$TGLATEST" "$PROGVERS" && echo "$TGLATEST"
+	[ -n "$TGLATEST" ] && tgVersionNewer "$TGLATEST" "$PROGVERS" && ! tgSkipped "$TGLATEST" && echo "$TGLATEST"
+}
+
+# Succeeds when the user skipped release $1.
+function tgSkipped {
+	[ "$1" == "$(head -n1 "$TGSKIPFILE" 2>/dev/null)" ]
 }
 
 # At most once a day, ask GitHub for the newest TinkerGame release and
@@ -109,7 +114,7 @@ function checkTgUpdate {
 	# an empty file still counts as today's check, so being offline costs no time on every launch
 	printf '%s\n' "$TGLATEST" > "$TGLATESTFILE"
 
-	if [ -n "$TGLATEST" ] && tgVersionNewer "$TGLATEST" "$PROGVERS"; then
+	if [ -n "$TGLATEST" ] && tgVersionNewer "$TGLATEST" "$PROGVERS" && ! tgSkipped "$TGLATEST"; then
 		writelog "INFO" "${FUNCNAME[0]} - $PROGNAME $TGLATEST is available, running $PROGVERS"
 		notiShow "$(strFix "$NOTY_TGUPDATE" "$PROGNAME" "$TGLATEST")"
 	else

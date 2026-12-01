@@ -11,6 +11,7 @@ setup() {
 	PROGVERS="v0.2.0-beta.2"
 	CHECKTGUPDATE=1
 	TGLATESTFILE="$BATS_TEST_TMPDIR/dl/tinkergame-latest.txt"
+	TGSKIPFILE="$BATS_TEST_TMPDIR/dl/tinkergame-skip.txt"
 	NOTY_TGUPDATE="XXX YYY is out"
 
 	WGETLOG="$BATS_TEST_TMPDIR/wget.log"
@@ -233,7 +234,7 @@ popup_setup() {
 	StatusWindow() { local f="$2"; shift 3; "$f" "$@"; }
 	tgSelfUpdate() { echo "$1" >"$BATS_TEST_TMPDIR/updated"; TGUPDLOG="/log"; return "${STUB_UPRC:-0}"; }
 	GUI_TGUPDATE="XXX YYY is out." GUI_TGUPDATECMD="Runs:" GUI_TGUPDATENOAUTO="Do it yourself."
-	BUT_LATER="Later" BUT_TGUPDATE="Update" BUT_DONE="Done"
+	BUT_LATER="Later" BUT_TGUPDATE="Update" BUT_DONE="Done" BUT_TGSKIP="Skip"
 	GUI_TGUPDATED="XXX YYY is installed." GUI_TGUPDATEFAIL="Failed, see XXX."
 }
 
@@ -270,4 +271,26 @@ popup_setup() {
 	grep -qF "Do it yourself." "$YADLOG"
 	[ "$(grep -cF -- "--button=Update" "$YADLOG")" -eq 0 ]
 	[ ! -f "$BATS_TEST_TMPDIR/updated" ]
+}
+
+@test "tgUpdateDialog: a skipped release stays quiet until a newer one is out" {
+	popup_setup
+	fake_install "$BATS_TEST_TMPDIR/pfx"
+	export STUB_RC=2 STUB_TAG="v0.2.0-beta.3"
+	checkTgUpdate
+	NOTIFIED=""
+	tgUpdateDialog v0.2.0-beta.3
+	grep -qF -- "--button=Skip:2" "$YADLOG"
+	[ ! -f "$BATS_TEST_TMPDIR/updated" ]
+	run getTgUpdate
+	[ -z "$output" ]
+	touch -d '2 days ago' "$TGLATESTFILE"
+	checkTgUpdate
+	[ -z "$NOTIFIED" ]
+
+	export STUB_TAG="v0.2.0-beta.4"
+	touch -d '2 days ago' "$TGLATESTFILE"
+	checkTgUpdate
+	[ "$NOTIFIED" = "TinkerGame v0.2.0-beta.4 is out" ]
+	[ "$(getTgUpdate)" = "v0.2.0-beta.4" ]
 }

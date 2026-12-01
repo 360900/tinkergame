@@ -248,7 +248,7 @@ function askSettings {
 # Popup about release $1, with a button that installs it when TinkerGame can update itself.
 function tgUpdateDialog {
 	local TAG="$1" TITLE="${PROGNAME}-Update" TXT CMD RC=0
-	local -a BUTS=(--button="$BUT_LATER":1)
+	local -a BUTS=(--button="$BUT_TGSKIP":2 --button="$BUT_LATER":1)
 	TXT="<b>$(strFix "$GUI_TGUPDATE" "$PROGNAME" "$TAG")</b> <a href='${PROJECTPAGE}/releases/latest'>${GUI_TGUPDATEHOW}</a>\n\n"
 	if tgInstallMethod; then
 		CMD="$(tgUpdateCmd "$TAG")"
@@ -263,7 +263,12 @@ function tgUpdateDialog {
 
 	"$YAD" --window-icon="$STLICON" --title="$TITLE" --on-top --center --width=500 --borders=16 \
 		--text="$TXT" "${WINDECO[@]}" "${BUTS[@]}" >/dev/null 2>&1 || RC=$?
-	if [ "$RC" -ne 0 ] || [ -z "$TGUPMETHOD" ]; then
+	if [ "$RC" -eq 2 ]; then
+		writelog "INFO" "${FUNCNAME[0]} - Skipping $TAG"
+		mkProjDir "${TGSKIPFILE%/*}"
+		echo "$TAG" > "$TGSKIPFILE"
+		return 0
+	elif [ "$RC" -ne 0 ] || [ -z "$TGUPMETHOD" ]; then
 		writelog "INFO" "${FUNCNAME[0]} - Not updating to $TAG now"
 		return 0
 	fi
