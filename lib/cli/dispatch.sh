@@ -191,6 +191,10 @@ function tgCmdGame {
 		FUSEID "$1"
 		GameScopeGui "$USEID" "$2"
 	;;
+	"mako")
+		FUSEID "$1"
+		MakoGui "$USEID" "$2"
+	;;
 	"onetimerun")
 		FUSEID "$1"
 		if [ -z "$1" ]; then
@@ -911,6 +915,8 @@ function tgCmdUpdate {
 			fi
 		elif [ "$TG_SUB" == "allgamedata" ]; then
 			getDataForAllGamesinSharedConfig
+		elif [ "$TG_SUB" == "mako" ]; then
+			makoInstall
 		elif [ "$TG_SUB" == "shader" ] || [ "$TG_SUB" == "shaders" ]; then
 			if [ -n "$1" ] && { [ "$1" == "repos" ] || [ "$1" == "list" ]; }; then
 				dlShaders "$1"

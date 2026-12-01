@@ -768,35 +768,6 @@ function checkPrimerun {
 	fi
 }
 
-# MAKO (frame generation and scaling Vulkan layer) is enabled per game by wrapping the game with its 'mako-launch' command.
-# The standalone installer puts it into ~/.local/bin, which is often not in PATH for Steam, so check there as well
-function findMakoLaunch {
-	if command -v "$MAKOLAUNCH" 2>/dev/null; then
-		return 0
-	elif [ -x "$HOME/.local/bin/$MAKOLAUNCH" ]; then
-		echo "$HOME/.local/bin/$MAKOLAUNCH"
-	else
-		return 1
-	fi
-}
-
-function haveMako {
-	findMakoLaunch >/dev/null
-}
-
-function setMakoCmd {
-	MAKOC=""
-	if [ "$USEMAKO" -eq 1 ]; then
-		MAKOC="$(findMakoLaunch || true)"
-
-		if [ -z "$MAKOC" ]; then
-			writelog "WARN" "${FUNCNAME[0]} - Disabling 'USEMAKO' because '$MAKOLAUNCH' was not found"
-			notiShow "$(strFix "$NOTY_PROGRAMMISSING" "USEMAKO" "$MAKOLAUNCH")"
-			USEMAKO=0
-		fi
-	fi
-}
-
 function checkZink {
 	if [ "$USEZINK" -eq 1 ]; then
 		writelog "INFO" "${FUNCNAME[0]} - Enabling Zink variables because 'USEZINK' is '$USEZINK'"
@@ -914,7 +885,17 @@ function buildCustomCmdLaunch {
 			writelog "SKIP" "${FUNCNAME[0]} - Not exporting  MANGOHUD_CONFIG '$MAHUARGS'"
 		fi
 
-		if [ "$MAHUVAR" -eq 1 ]; then
+		if [ -n "$MAKOC" ]; then
+			# mako-launch hides the host Vulkan layers from the game and adds MangoHud itself, but refuses it next to vkBasalt
+			if [ "${ENABLE_VKBASALT:-0}" == "1" ]; then
+				writelog "WARN" "${FUNCNAME[0]} - Disabling $MAHU, because MAKO can't run it together with vkBasalt"
+				notiShow "$NOTY_MAKOMANGOHUD"
+				USEMANGOHUD=0
+			else
+				writelog "INFO" "${FUNCNAME[0]} - Letting '$MAKOC' add $MAHU"
+				export MANGOHUD=1
+			fi
+		elif [ "$MAHUVAR" -eq 1 ]; then
 			writelog "INFO" "${FUNCNAME[0]} - Exporting MANHOGUD variable and skipping all $MAHU binary settings, because MAHUVAR is '$MAHUVAR'"
 			export MANGOHUD=1
 		else

@@ -47,6 +47,7 @@ function setDefaultCfgValues {
 		if [ -z "$WDIBURL" ]; then		WDIBURL="$AGHURL/repos/0e4ef622/$WDIB/releases/latest"; fi
 		if [ -z "$OVRFSRURL" ]; then		OVRFSRURL="$GHURL/fholger/$OVFS/releases"; fi
 		if [ -z "$UUUURL" ]; then		UUUURL="https://framedsc.github.io/GeneralGuides/universal_ue4_consoleunlocker.htm#downloading-the-uuu"; fi
+		if [ -z "$MAKOPROJURL" ]; then		MAKOPROJURL="$GHURL/eugeniosegala/MAKO"; fi
 		if [ -z "$IGCSZIP" ]; then		IGCSZIP="$GHURL/FransBouma/InjectableGenericCameraSystem/releases/download/IGCSInjector_102/IGCSInjector_v102.zip"; fi
 	}
 
@@ -71,6 +72,7 @@ function setDefaultCfgValues {
 		if [ -z "$BROWSER" ]; then		BROWSER="$(command -v "firefox")"; fi
 		if [ -z "$USENOTIFIER" ]; then		USENOTIFIER="1"; fi
 		if [ -z "$CHECKTGUPDATE" ]; then		CHECKTGUPDATE="1"; fi
+		if [ -z "$MAKOAUTOUPDATE" ]; then		MAKOAUTOUPDATE="1"; fi
 		if [ -z "$NOTY" ]; then		NOTY="$(command -v "notify-send")"; fi
 		if [ -z "$NOTYARGS" ]; then		NOTYARGS="-i $STLICON -a $PROGNAME"; fi
 		if [ -z "$NETMON" ]; then		NETMON="$(command -v "netstat")"; fi
@@ -225,6 +227,27 @@ function setDefaultCfgValues {
 		if [ -z "$GAMESCOPE_ARGS" ]; then		GAMESCOPE_ARGS="--"; fi
 		if [ -z "$USEOBSCAP" ]; then		USEOBSCAP="0"; fi
 		if [ -z "$USEMAKO" ]; then		USEMAKO="0"; fi
+		if [ -z "$MAKOFG" ]; then		MAKOFG="fixed"; fi
+		if [ -z "$MAKOMULT" ]; then		MAKOMULT="2"; fi
+		if [ -z "$MAKOTARGET" ]; then		MAKOTARGET="auto"; fi
+		if [ -z "$MAKOMAXMULT" ]; then		MAKOMAXMULT="3"; fi
+		if [ -z "$MAKOFPSCAP" ]; then		MAKOFPSCAP="auto"; fi
+		if [ -z "$MAKOMODEL" ]; then		MAKOMODEL="mako-fg"; fi
+		if [ -z "$MAKOQUALITY" ]; then		MAKOQUALITY="balanced"; fi
+		if [ -z "$MAKOFLOW" ]; then		MAKOFLOW="80"; fi
+		if [ -z "$MAKOULTRA" ]; then		MAKOULTRA="0"; fi
+		if [ -z "$MAKOSCALE" ]; then		MAKOSCALE="none"; fi
+		if [ -z "$MAKOSCALEFACTOR" ]; then		MAKOSCALEFACTOR="1.5"; fi
+		if [ -z "$MAKOSHARP" ]; then		MAKOSHARP="80"; fi
+		if [ -z "$MAKOSUPERSAMPLE" ]; then		MAKOSUPERSAMPLE="0"; fi
+		if [ -z "$MAKOOVERLAY" ]; then		MAKOOVERLAY="0"; fi
+		if [ -z "$MAKOANTILAG" ]; then		MAKOANTILAG="0"; fi
+		if [ -z "$MAKOHEADROOM" ]; then		MAKOHEADROOM="0"; fi
+		if [ -z "$MAKOHDR" ]; then		MAKOHDR="0"; fi
+		if [ -z "$MAKOSTEAMOVERLAY" ]; then		MAKOSTEAMOVERLAY="0"; fi
+		if [ -z "$MAKOCADENCE" ]; then		MAKOCADENCE="0"; fi
+		if [ -z "$MAKOSWAPCOMPAT" ]; then		MAKOSWAPCOMPAT="0"; fi
+		if [ -z "$MAKOMAILBOX" ]; then		MAKOMAILBOX="0"; fi
 		if [ -z "$USEZINK" ]; then		USEZINK="0"; fi
 		if [ -z "$USEPRIMERUN" ]; then		USEPRIMERUN="0"; fi
 		if [ -z "$TOGSTEAMWEBHELPER" ]; then		TOGSTEAMWEBHELPER="0"; fi

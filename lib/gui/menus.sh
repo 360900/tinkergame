@@ -652,6 +652,7 @@ function setMainMenuContent {
 	mmAddRow 3 look-overlay "$FBUT_GUISET_DXHSEL" "$TT_DXHSEL"
 	mmAddRow 3 look-shadersgame "$FBUT_GUISET_UPSHADER" "$TT_UPSHADER"
 	mmAddRow 3 look-shadersrc "$FBUT_GUISET_SHADERREPOS" "$TT_SHADERREPOS"
+	mmAddRow 3 look-mako "$FBUT_GUISET_MAKO" "$TT_MAKO"
 	mmAddRow 3 look-gamescope "$FBUT_GUISET_GASCO" "$TT_GASCO"
 
 	mmAddRow 4 mods-vortex "$FBUT_GUISET_VORTEX" "$TT_VORTEX"
@@ -857,6 +858,7 @@ function mainMenuRunRow {
 		look-overlay)     MMCMD=( game dxvk-hud "$AID" ) ;;
 		look-shadersrc)   MMCMD=( update shaders repos ) ;;
 		look-shadersgame) MMCMD=( update gameshaders "$SHADDESTDIR" ) ;;
+		look-mako)        MMCMD=( game mako "$AID" "$GN" ) ;;
 		look-gamescope)   MMCMD=( game gamescope "$AID" "$GN" ) ;;
 		mods-vortex)      MMCMD=( mods vortex start ) ;;
 		mods-mo2)         MMCMD=( mods mo2 start ) ;;

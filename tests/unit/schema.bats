@@ -14,10 +14,10 @@ setup() {
 }
 
 @test "tgSchemaKeys: scope key counts match the schema" {
-	[ "$(tgSchemaKeys "url" | grep -c .)" -eq 36 ]
+	[ "$(tgSchemaKeys "url" | grep -c .)" -eq 37 ]
 	[ "$(tgSchemaKeys "gui" | grep -c .)" -eq 4 ]
-	[ "$(tgSchemaKeys "global" | grep -c .)" -eq 135 ]
-	[ "$(tgSchemaKeys "default_template" | grep -c .)" -eq 190 ]
+	[ "$(tgSchemaKeys "global" | grep -c .)" -eq 136 ]
+	[ "$(tgSchemaKeys "default_template" | grep -c .)" -eq 211 ]
 }
 
 @test "tgSchemaKeys: unknown scope yields no keys" {

@@ -24,6 +24,11 @@ tg_load() {
 	export FUPDATE="$STLSHM/fupdate.txt"
 	export GEMETA="$BATS_TEST_TMPDIR/gemeta"
 	mkdir -p "$GEMETA"
+	MAKODIR="$BATS_TEST_TMPDIR/mako"
+	MAKODLDIR="$BATS_TEST_TMPDIR/makodl"
+	MAKOLATESTFILE="$MAKODLDIR/latest.txt"
+	MAKOUSERDIR="$BATS_TEST_TMPDIR/makouser"
+	MAKOINSTLOG="$STLSHM/makoInstall.log"
 	# The script wraps awk in a function dispatching to $AWKBIN -- pointing it
 	# at "awk" itself would recurse infinitely (bash segfaults), so pick a real binary.
 	if command -v gawk >/dev/null 2>&1; then

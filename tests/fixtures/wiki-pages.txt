@@ -36,6 +36,7 @@ FSR
 Favorites-Menu
 Flat2VR
 FlawlessWidescreen
+Frame-Generation
 GFWL
 Game-Command-Line-Arguments
 Game-Data

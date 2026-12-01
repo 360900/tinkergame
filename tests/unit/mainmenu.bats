@@ -257,7 +257,7 @@ tab_keys() {
 
 @test "mainmenu: the tools are grouped by goal" {
 	[ "$(tab_keys 2)" = "fix-prefix fix-components fix-help fix-files " ]
-	[ "$(tab_keys 3)" = "look-overlay look-shadersgame look-shadersrc look-gamescope " ]
+	[ "$(tab_keys 3)" = "look-overlay look-shadersgame look-shadersrc look-mako look-gamescope " ]
 	[ "$(tab_keys 4)" = "mods-vortex mods-mo2 " ]
 	[ "$(tab_keys 5)" = "x-protondl x-firstrun x-onetime x-slr x-wdc x-winedl x-addns x-favsel x-block x-sort x-search x-gamemenu x-default x-catmenu x-favmenu x-editor " ]
 }

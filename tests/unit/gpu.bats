@@ -175,7 +175,7 @@ EOF
 	grep "('USEPRIMERUN')" "$TG_ROOT/lib/gui/settings-entries.sh" | grep -q '`#REQ_DGPU`'
 }
 
-@test "MAKO settings entry exists only when mako-launch is installed" {
+@test "MAKO settings entry exists when mako-launch is installed or installable" {
 	STLRAWENTRIES="$STLSHM/rawentries.txt"
 	STLSETENTRIES="$STLSHM/setentries.txt"
 	STLSETENTRIESREQ="$STLSHM/setentries-req.txt"
@@ -189,18 +189,23 @@ EOF
 EOF
 	touch -d '2020-01-01 00:00:00' "$TGSRC_SETENTRIES"
 	addCards 1
-	HOME="$BATS_TEST_TMPDIR/home"
 	MAKOLAUNCH="mako-launch-hidden-test"
+	makoSupported() { false; }
 	listAllSettingsEntries
 	grep -qx "USEA" "$STLSETENTRIES"
 	run ! grep -q "USEMAKO" "$STLSETENTRIES" "$STLRAWENTRIES"
 
-	mkdir -p "$HOME/.local/bin"
-	printf '#!/bin/sh\nexec "$@"\n' > "$HOME/.local/bin/$MAKOLAUNCH"
-	chmod +x "$HOME/.local/bin/$MAKOLAUNCH"
+	mkdir -p "$MAKOUSERDIR/bin"
+	printf '#!/bin/sh\nexec "$@"\n' > "$MAKOUSERDIR/bin/$MAKOLAUNCH"
+	chmod +x "$MAKOUSERDIR/bin/$MAKOLAUNCH"
 	listAllSettingsEntries
 	grep -qx "USEMAKO" "$STLSETENTRIES"
 	grep -q "('USEMAKO')" "$STLRAWENTRIES"
+
+	rm "$MAKOUSERDIR/bin/$MAKOLAUNCH"
+	makoSupported() { true; }
+	listAllSettingsEntries
+	grep -qx "USEMAKO" "$STLSETENTRIES"
 }
 
 @test "real settings entries tag the MAKO toggle" {
@@ -208,18 +213,18 @@ EOF
 }
 
 @test "MAKO is found in ~/.local/bin when not in PATH" {
-	HOME="$BATS_TEST_TMPDIR/home"
-	mkdir -p "$HOME/.local/bin"
-	printf '#!/bin/sh\nexec "$@"\n' > "$HOME/.local/bin/mako-launch"
-	chmod +x "$HOME/.local/bin/mako-launch"
+	MAKOLAUNCH="mako-launch-userdir-test"
+	mkdir -p "$MAKOUSERDIR/bin"
+	printf '#!/bin/sh\nexec "$@"\n' > "$MAKOUSERDIR/bin/$MAKOLAUNCH"
+	chmod +x "$MAKOUSERDIR/bin/$MAKOLAUNCH"
 	USEMAKO=1
 	setMakoCmd
-	[ "$MAKOC" = "$HOME/.local/bin/mako-launch" ]
+	[ "$MAKOC" = "$MAKOUSERDIR/bin/$MAKOLAUNCH" ]
 }
 
 @test "missing MAKO disables the option" {
-	HOME="$BATS_TEST_TMPDIR/nohome"
 	MAKOLAUNCH="mako-launch-missing-test"
+	makoSupported() { false; }
 	USEMAKO=1
 	notiShow() { :; }
 	setMakoCmd

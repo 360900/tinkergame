@@ -15,11 +15,11 @@ setup() {
 	export RESH="ReShade"
 }
 
-@test "saveCfg: creates a fresh global.conf with all 134 schema keys" {
+@test "saveCfg: creates a fresh global.conf with all 136 schema keys" {
 	local f="$BATS_TEST_TMPDIR/global.conf"
 	saveCfg "$f" X
 	[ -f "$f" ]
-	[ "$(grep -cE '^[A-Z0-9_]+=' "$f")" -eq 135 ]
+	[ "$(grep -cE '^[A-Z0-9_]+=' "$f")" -eq 136 ]
 	[ "$(head -1 "$f")" = "## config Version: $PROGVERS" ]
 }
 
@@ -44,10 +44,10 @@ setup() {
 	grep -vq "$STLCFGDIR" "$f"
 }
 
-@test "saveCfg: creates url.conf with all 36 keys and the url preamble" {
+@test "saveCfg: creates url.conf with all 37 keys and the url preamble" {
 	local f="$BATS_TEST_TMPDIR/url.conf"
 	saveCfg "$f" X
-	[ "$(grep -cE '^[A-Z0-9_]+=' "$f")" -eq 36 ]
+	[ "$(grep -cE '^[A-Z0-9_]+=' "$f")" -eq 37 ]
 	[ "$(sed -n 2p "$f")" = "##########################" ]
 	[ "$(sed -n 3p "$f")" = "## Url Config:" ]
 	[ "$(sed -n 4p "$f")" = "##########################" ]
@@ -62,10 +62,10 @@ setup() {
 	grep -q '^## ReShade Project URL$' "$f"   # desc expands ${RESH}
 }
 
-@test "saveCfg: creates default_template.conf with all 190 keys" {
+@test "saveCfg: creates default_template.conf with all 211 keys" {
 	local f="$BATS_TEST_TMPDIR/default_template.conf"
 	saveCfg "$f" X
-	[ "$(grep -cE '^[A-Z0-9_]+=' "$f")" -eq 190 ]
+	[ "$(grep -cE '^[A-Z0-9_]+=' "$f")" -eq 211 ]
 }
 
 @test "saveCfg: default_template.conf writes the fixed MO2SILENTMODEEXEOVERRIDE key" {
@@ -98,7 +98,7 @@ setup() {
 	printf '## config Version: v0.0.1\nSTLLANG="german"\n' >"$f"
 	saveCfg "$f" X
 	grep -q '^STLLANG="german"$' "$f"       # existing value survives
-	[ "$(grep -cE '^[A-Z0-9_]+=' "$f")" -eq 135 ]   # missing keys appended
+	[ "$(grep -cE '^[A-Z0-9_]+=' "$f")" -eq 136 ]   # missing keys appended
 }
 
 @test "updateConfigFile: fast path leaves a current-version file untouched" {
@@ -207,8 +207,8 @@ setup() {
 	printf '## config Version: v0.0.1\nKEEPSTLOPEN="0"\n' >"$f"
 	updateConfigFile "$f" "default_template"
 	[ "$(grep -c '^KEEPSTLOPEN=' "$f")" -eq 1 ]
-	# all 190 schema keys present afterwards:
-	[ "$(grep -cE '^[A-Z0-9_]+=' "$f")" -eq 190 ]
+	# all 211 schema keys present afterwards:
+	[ "$(grep -cE '^[A-Z0-9_]+=' "$f")" -eq 211 ]
 }
 
 @test "updateConfigFile: missing per-game keys inherit values from the default template" {

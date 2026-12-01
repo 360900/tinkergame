@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # setWineCmd wraps plain Wine games in the same launch wrappers as Proton games.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
 	load helpers
 	tg_load
@@ -40,4 +42,22 @@ setup() {
 @test "setWineCmd: no wrappers starts Wine directly" {
 	setWineCmd
 	[ "$(head -n1 "$BATS_TEST_TMPDIR/run")" = "$RUNWINE" ]
+}
+
+@test "setWineCmd: MAKO adds MangoHud itself" {
+	USEMAKO=1 USEMANGOHUD=1 MAHUVAR=0 LDPMAHU=0 MAHUARGS="$NON" MAHUBIN="$BATS_TEST_TMPDIR/stubbin/mangohud"
+	unset MANGOHUD ENABLE_VKBASALT
+	setWineCmd
+	[ "$MANGOHUD" = "1" ]
+	run ! grep -qx "$MAHUBIN" "$BATS_TEST_TMPDIR/run"
+}
+
+@test "setWineCmd: MAKO drops MangoHud next to vkBasalt" {
+	USEMAKO=1 USEMANGOHUD=1 MAHUVAR=0 LDPMAHU=0 MAHUARGS="$NON" MAHUBIN="$BATS_TEST_TMPDIR/stubbin/mangohud"
+	unset MANGOHUD
+	export ENABLE_VKBASALT=1
+	setWineCmd
+	[ -z "${MANGOHUD:-}" ]
+	[ "$USEMANGOHUD" -eq 0 ]
+	run ! grep -qx "$MAHUBIN" "$BATS_TEST_TMPDIR/run"
 }

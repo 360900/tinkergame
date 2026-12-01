@@ -40,7 +40,7 @@ setup() {
 	run tgCmdGroupVerbs game
 	[ "$status" -eq 0 ]
 	[ "${lines[0]}" = "files" ]
-	[ "${lines[14]}" = "launcher" ]
+	[ "${lines[15]}" = "launcher" ]
 }
 
 @test "cli: tgCmdHas positive and negative" {

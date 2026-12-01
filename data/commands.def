@@ -37,6 +37,7 @@ General	update	<sub>	Data update commands - see the UPDATE section below
 General	meta	<sub>	App metadata commands - see the META section below
 game	files	<gameid>	Open menu for opening game files
 game	gamescope	<gameid> [gamename]	GameScope config-menu for game
+game	mako	<gameid> [gamename]	Frame generation and upscaling (MAKO) menu for game
 game	onetimerun	<gameid> [args]	Open One-Time Run menu for running a one-off executable in a game's Wineprefix
 game	backup	<value>	Backup found steamuser files (for 'SteamAppID' or 'all')
 game	desktop-icon	<game|all> [0-3]	Create desktop icon for game
@@ -98,6 +99,7 @@ update	gameshaders	[opt1] [opt2] [opt3]	Per-game shader selection and repo manag
 update	reshade	[version]	(Re-)download ReShade (version)
 update	specialk	download|dl [version]	Download SpecialK
 update	conty	up|update	Update the bundled Conty runtime
+update	mako		Install or update MAKO Renderer for frame generation and upscaling
 meta	update		Generate/Update metadata for all installed games
 meta	raw	<id|i|o> [arg]	Create raw appinfo for id or installed|owned games
 meta	write	<id|i|o> [arg]	Read data from raw appinfo and write to game metadata

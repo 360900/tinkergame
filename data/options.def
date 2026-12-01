@@ -47,6 +47,7 @@ url	GEOELFURL	http://helixmod.blogspot.com/2022/06/announcing-new-geo-11-3d-driv
 url	WDIBURL	$AGHURL/repos/0e4ef622/$WDIB/releases/latest	$WDIBURL url
 url	OVRFSRURL	$GHURL/fholger/$OVFS/releases	OpenVR-FSR Project URL
 url	UUUURL	https://framedsc.github.io/GeneralGuides/universal_ue4_consoleunlocker.htm#downloading-the-uuu	UUU DL URL
+url	MAKOPROJURL	$GHURL/eugeniosegala/MAKO	MAKO Project URL
 url	IGCSZIP	$GHURL/FransBouma/InjectableGenericCameraSystem/releases/download/IGCSInjector_102/IGCSInjector_v102.zip	IGCS Injector DL URL
 
 # ---- gui ----
@@ -76,6 +77,7 @@ global	MAXASK	3	$DESC_MAXASK
 global	BROWSER	$(command -v "firefox")	$DESC_BROWSER
 global	USENOTIFIER	1	$DESC_USENOTIFIER
 global	CHECKTGUPDATE	1	$DESC_CHECKTGUPDATE
+global	MAKOAUTOUPDATE	1	$DESC_MAKOAUTOUPDATE
 global	NOTY	$(command -v "notify-send")	$DESC_NOTY
 global	NOTYARGS	-i $STLICON -a $PROGNAME	$DESC_NOTYARGS
 global	NETMON	$(command -v "netstat")	$DESC_NETMON
@@ -229,6 +231,27 @@ default_template	USEGAMESCOPE	0	$DESC_USEGAMESCOPE
 default_template	GAMESCOPE_ARGS	--	$DESC_GAMESCOPE_ARGS
 default_template	USEOBSCAP	0	$DESC_USEOBSCAP
 default_template	USEMAKO	0	$DESC_USEMAKO
+default_template	MAKOFG	fixed	$DESC_MAKOFG
+default_template	MAKOMULT	2	$DESC_MAKOMULT
+default_template	MAKOTARGET	auto	$DESC_MAKOTARGET
+default_template	MAKOMAXMULT	3	$DESC_MAKOMAXMULT
+default_template	MAKOFPSCAP	auto	$DESC_MAKOFPSCAP
+default_template	MAKOMODEL	mako-fg	$DESC_MAKOMODEL
+default_template	MAKOQUALITY	balanced	$DESC_MAKOQUALITY
+default_template	MAKOFLOW	80	$DESC_MAKOFLOW
+default_template	MAKOULTRA	0	$DESC_MAKOULTRA
+default_template	MAKOSCALE	none	$DESC_MAKOSCALE
+default_template	MAKOSCALEFACTOR	1.5	$DESC_MAKOSCALEFACTOR
+default_template	MAKOSHARP	80	$DESC_MAKOSHARP
+default_template	MAKOSUPERSAMPLE	0	$DESC_MAKOSUPERSAMPLE
+default_template	MAKOOVERLAY	0	$DESC_MAKOOVERLAY
+default_template	MAKOANTILAG	0	$DESC_MAKOANTILAG
+default_template	MAKOHEADROOM	0	$DESC_MAKOHEADROOM
+default_template	MAKOHDR	0	$DESC_MAKOHDR
+default_template	MAKOSTEAMOVERLAY	0	$DESC_MAKOSTEAMOVERLAY
+default_template	MAKOCADENCE	0	$DESC_MAKOCADENCE
+default_template	MAKOSWAPCOMPAT	0	$DESC_MAKOSWAPCOMPAT
+default_template	MAKOMAILBOX	0	$DESC_MAKOMAILBOX
 default_template	USEZINK	0	$DESC_USEZINK
 default_template	USEPRIMERUN	0	$DESC_USEPRIMERUN
 default_template	TOGSTEAMWEBHELPER	0	$DESC_TOGSTEAMWEBHELPER
