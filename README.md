@@ -71,21 +71,21 @@ make install-user       # current user (~/.local)
 ```
 
 The install requires Bash, Make, YAD, Git, Wget, Tar, Unzip, `jq`
-(custom Proton and shader repository data), `xxd`, the X11 tools
-`xprop`, `xrandr`, and `xwininfo`, and `switcheroo-control` (finds the dedicated
-GPU on multi-GPU systems). Optional integrations add their own
-dependencies.
+(custom Proton and shader repository data), `xxd`, `bsdtar` or 7-Zip (Mod
+Organizer 2), the X11 tools `xprop`, `xrandr`, and `xwininfo`, and
+`switcheroo-control` (finds the dedicated GPU on multi-GPU systems). Optional
+integrations add their own dependencies.
 
 Debian/Ubuntu:
 
 ```sh
-sudo apt-get install bash yad git wget tar unzip jq xxd x11-xserver-utils x11-utils switcheroo-control
+sudo apt-get install bash yad git wget tar unzip jq xxd 7zip x11-xserver-utils x11-utils switcheroo-control
 ```
 
 Arch:
 
 ```sh
-sudo pacman -S bash git jq tar unzip wget xxd xorg-xprop xorg-xrandr xorg-xwininfo yad switcheroo-control
+sudo pacman -S bash git jq libarchive tar unzip wget xxd xorg-xprop xorg-xrandr xorg-xwininfo yad switcheroo-control
 ```
 
 Enable the switcheroo-control service if your distribution does not:

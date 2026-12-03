@@ -551,7 +551,7 @@ function tgCmdMO2 {
 		if [ "$TG_SUB" == "download" ] || [ "$TG_SUB" == "d" ]; then
 			dlLatestMO2
 		elif [ "$TG_SUB" == "install" ] || [ "$TG_SUB" == "i" ]; then
-			# Get path to custom MO2 exe from commandline -- Untested for now
+			# custom MO2 archive from the command line
 			if [ -n "$1" ]; then
 				USEMO2CUSTOMINSTALLER=1
 				MO2CUSTOMINSTALLER="$1"

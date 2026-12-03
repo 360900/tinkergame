@@ -5,7 +5,7 @@ pkgdesc='Steam compatibility tool and game utility manager'
 arch=('any')
 url='https://github.com/360900/tinkergame'
 license=('GPL-3.0-or-later')
-depends=('bash' 'git' 'jq' 'tar' 'unzip' 'wget' 'xxd' 'xorg-xprop' 'xorg-xrandr' 'xorg-xwininfo' 'yad' 'switcheroo-control')
+depends=('bash' 'git' 'jq' 'libarchive' 'tar' 'unzip' 'wget' 'xxd' 'xorg-xprop' 'xorg-xrandr' 'xorg-xwininfo' 'yad' 'switcheroo-control')
 optdepends=('mako-render: MAKO frame generation and scaling'
             'lib32-mako-render: MAKO frame generation for 32-bit games'
             'protontricks: install Windows components with the Proton version of the game'

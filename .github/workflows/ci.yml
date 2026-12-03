@@ -31,7 +31,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get -y update
-          sudo apt-get -y install gawk jq
+          sudo apt-get -y install gawk jq libarchive-tools 7zip
       - name: Run unit tests
         run: ./tests/run.sh unit
 

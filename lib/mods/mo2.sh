@@ -5,29 +5,20 @@
 #  cross-module references are invisible to per-file analysis)
 # TinkerGame library module -- sourced by the "tinkergame" entry point. Do not execute directly.
 
+# latest stable MO2 release archive, e.g. Mod.Organizer-2.5.2.7z
 function getLatestMO2Ver {
-	# Temporarily hardcode to MO2 v2.4.4 until a Proton version with this patch is available: https://gitlab.winehq.org/wine/wine/-/merge_requests/3931
-	writelog "INFO" "${FUNCNAME[0]} - Temporarily hardcoding ModOrganizer 2 version to v2.4.4 until v2.5.0 works under Proton"
-	writelog "INFO" "${FUNCNAME[0]} - Please open an issue if this Wine patch is available in a Proton version and MO2 works under Proton again: https://gitlab.winehq.org/wine/wine/-/merge_requests/3931"
-	MO2SETUP="Mod.Organizer-2.4.4.exe"
-
 	MO2SET="Mod.Organizer"
-
-	# writelog "INFO" "${FUNCNAME[0]} - Search for latest '$MO2SET' Release under '$MO2PROJURL'"
-	# MO2SETUP="$(getLatestGitHubExeVer "$MO2SET" "$MO2PROJURL" "1")"
-	# if [ -n "$MO2SETUP" ]; then
-	# 	writelog "INFO" "${FUNCNAME[0]} - Found '$MO2SETUP'"
-	# else
-	# 	writelog "ERROR" "${FUNCNAME[0]} - Could not find any '$MO2SET' Release"
-	# fi
+	MO2SETUP="$(getLatestGitHubExeVer "$MO2SET" "$MO2PROJURL" "1")"
+	MO2SETUP="${MO2SETUP:+${MO2SETUP%.exe}.7z}"
+	writelog "INFO" "${FUNCNAME[0]} - Latest '$MO2SET' release: '${MO2SETUP:-none found}'"
 }
 
 function dlLatestMO2 {
-	# Custom executable
+	# Custom archive
 	# Only download MO2 if MO2CUSTOMINSTALLER is disabled, AND if a custom installer is not valid (if undefined, or $NON, or doesn't exist)
 	if [ "$USEMO2CUSTOMINSTALLER" -eq 1 ] && checkCustomModToolInstaller "ModOrganizer 2" "$MO2CUSTOMINSTALLER"; then
-		writelog "INFO" "${FUNCNAME[0]} - Valid ModOrganizer 2 custom installer executable found ('$MO2CUSTOMINSTALLER') -- Using this to install MO2 instead of downloading from GitHub"
-		MO2SPATH="$( realpath "$MO2CUSTOMINSTALLER" )"  # Use custom exe
+		writelog "INFO" "${FUNCNAME[0]} - Valid ModOrganizer 2 custom archive found ('$MO2CUSTOMINSTALLER') -- Using this to install MO2 instead of downloading from GitHub"
+		MO2SPATH="$( realpath "$MO2CUSTOMINSTALLER" )"
 		return
 	fi
 
@@ -37,8 +28,8 @@ function dlLatestMO2 {
 		mkProjDir "$MO2DLDIR"
 		MO2SPATH="$MO2DLDIR/$MO2SETUP"
 		if [ ! -f "$MO2SPATH" ]; then
-			MO2VRAW="$(grep -oP "${MO2SET}-\K[^X]+" <<< "$MO2SETUP")"
-			MO2VERSION="${MO2VRAW%.exe}"
+			MO2VERSION="${MO2SETUP#"$MO2SET-"}"
+			MO2VERSION="${MO2VERSION%.7z}"
 			DLURL="$MO2PROJURL/releases/download/v$MO2VERSION/$MO2SETUP"
 			writelog "INFO" "${FUNCNAME[0]} - Downloading $MO2SETUP to $MO2DLDIR from '$DLURL'"
 
@@ -166,43 +157,8 @@ function installMO2 {
 				STEAM_COMPAT_CLIENT_INSTALL_PATH="$SROOT" STEAM_COMPAT_DATA_PATH="$MO2CODA" "$MO2RUNPROT" "run" 2> "$STLSHM/${FUNCNAME[0]}_protonrun.log"
 				writelog "INFO" "${FUNCNAME[0]} - Installing '$MO2SPATH' into '$MO2PFX'"
 				notiShow "$(strFix "$NOTY_INSTSTART" "${MO2SPATH##*/}")"
-				# the '$MO2SPATH' installer at least fails on the Steam Deck, so using $INNOEXTRACT for the installation if available
-				MININNO=1.9
-				WIMOINST=1
-
-				if [ -f "$(command -v "$INNOEXTRACT")" ]; then
-					INNOVER="$("$INNOEXTRACT" --version | head -n1 | cut -d ' ' -f2)"
-					if [ "$(printf '%s\n' "$MININNO" "$INNOVER" | sort -V | head -n1)" != "$MININNO" ] || grep -qi "[A-Z]" <<< "$INNOVER" ; then
-						writelog "ERROR" "${FUNCNAME[0]} - Version for '$INNOEXTRACT' is invalid. You need to at least version '$MININNO'"
-						writelog "ERROR" "${FUNCNAME[0]} - Starting $MO2EXE using wine/proton instead"
-						WIMOINST=1
-					else
-						WIMOINST=0
-					fi
-
-					if [ "$WIMOINST" -eq 0 ]; then
-						writelog "INFO" "${FUNCNAME[0]} - Using $INNOEXTRACT binary found in path: '$(command -v "$INNOEXTRACT")'"
-						MO2DST="$MO2PFX/$MORDIR"
-						mkProjDir "$MO2DST"
-						"$INNOEXTRACT" -m -s -d "$MO2DST" "$MO2SPATH"
-						if [ -d "$MO2DST/app" ]; then
-							mv "$MO2DST/app" "$MO2DST/${MO2^^}"
-							writelog "INFO" "${FUNCNAME[0]} - Installed '$MO' into '$MO2DST/${MO2^^}' using '$INNOEXTRACT'"
-						else
-							writelog "WARN" "${FUNCNAME[0]} - Extraction of '$MO' into '$MO2DST/${MO2^^}' using $INNOEXTRACT failed or the output directory is called differently"
-						fi
-					fi
-				fi
-
-				if [ "$WIMOINST" -eq 1 ]; then
-					if [ "$ONSTEAMDECK" -eq 1 ]; then
-						writelog "WARN" "${FUNCNAME[0]} - Unfortunately '$INNOEXTRACT' is required to install $MO on the Steam Deck, but it wasn't found"
-					else
-						writelog "INFO" "${FUNCNAME[0]} - '$INNOEXTRACT' not found, trying to use the installer '$MO2SPATH' regularly"
-						sleep 3
-						WINEDEBUG="-all" WINEPREFIX="$MO2PFX" "$MO2WINE" "$MO2SPATH" "/VERYSILENT"
-					fi
-				fi
+				mkProjDir "$MO2PFX/$MOERDIR"
+				extract7z "$MO2SPATH" "$MO2PFX/$MOERDIR"
 
 				if [ ! -f "$MO2EXE" ]; then
 					writelog "WARN" "${FUNCNAME[0]} - '$MO2EXE' not found after installation, creating '$MO2INSTFAIL' to avoid further attempts"

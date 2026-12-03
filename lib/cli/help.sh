@@ -206,7 +206,7 @@ function howto {
 	echo "         download|d                  download latest MO2 release"
 	echo "         getprefix|gp                Output path to MO2 prefix"
 	echo "         install|i                   install MO2 (includes download)"
-	echo "          <path>                      optional path for custom MO2 installer executable"
+	echo "          <path>                      optional path for a custom MO2 release archive (.7z)"
 	echo "         list-supported|ls           list games supported by MO2"
 	echo "         list-installed|li           list installed games supported by MO2"
 	echo "         repairpfx                    Experimental: attempt to repair the MO2 prefix"

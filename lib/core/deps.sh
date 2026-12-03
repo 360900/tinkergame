@@ -5,6 +5,22 @@
 #  cross-module references are invisible to per-file analysis)
 # TinkerGame library module -- sourced by the "tinkergame" entry point. Do not execute directly.
 
+# .7z extractor: bsdtar (libarchive) or 7-Zip, whichever is installed
+function find7zX {
+	command -v "$BSDTAR" 7z "$SEVZA" 7zz 2>/dev/null | head -n1
+}
+
+# extract the .7z $1 into $2
+function extract7z {
+	local X
+	X="$(find7zX)"
+	case "${X##*/}" in
+		"") return 1 ;;
+		"$BSDTAR") "$X" -xf "$1" -C "$2" ;;
+		*) "$X" x -y -o"$2" "$1" >/dev/null ;;
+	esac
+}
+
 function tgHaveXdo {
 	# xdotool is optional: only window automation features (toggling windows,
 	# picking or focusing the game window, IGCS, the UUU patch, side-by-side
@@ -30,6 +46,12 @@ function checkIntDeps {
 				DEPSMISSING=1
 			fi
 		done <<< "$(sed -n "/^#STARTINTDEPS/,/^#ENDINTDEPS/p;/^#ENDINTDEPS/q" "$TGSRC_COMMON" | grep -v "^#" | cut -d '=' -f1)"
+
+		if [ -z "$(find7zX)" ]; then
+			writelog "ERROR" "${FUNCNAME[0]} - $BSDTAR or 7z not found!" "E"
+			notiShow "$(strFix "$NOTY_NOTFOUND" "$BSDTAR/7z")"
+			DEPSMISSING=1
+		fi
 
 		if [ -z "$YAD" ]; then
 			YAD="$(command -v "yad")"
