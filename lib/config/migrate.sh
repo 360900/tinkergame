@@ -92,6 +92,21 @@ function migrateCfgOption {
 			touch "$FUPDATE"
 			updateConfigEntry "USERESHADE" "$USERESHADE" "$STLGAMECFG"
 		fi
+	elif [ "$1" == "$STLDEFGLOBALCFG" ]; then
+		# MO2 installs from its .7z archive now: point a custom .exe installer to the .7z next to it, or drop it
+		if [[ "${MO2CUSTOMINSTALLER,,}" == *.exe ]]; then
+			OLDMO2CI="$MO2CUSTOMINSTALLER"
+			MO2CUSTOMINSTALLER="${OLDMO2CI%.*}.7z"
+			if [ ! -f "$MO2CUSTOMINSTALLER" ]; then
+				MO2CUSTOMINSTALLER="$NON"
+				USEMO2CUSTOMINSTALLER=0
+			fi
+			writelog "INFO" "${FUNCNAME[0]} - Replacing the custom ModOrganizer 2 installer '$OLDMO2CI' with '$MO2CUSTOMINSTALLER'"
+			touch "$FUPDATE"
+			updateConfigEntry "MO2CUSTOMINSTALLER" "$MO2CUSTOMINSTALLER" "$STLDEFGLOBALCFG"
+			touch "$FUPDATE"
+			updateConfigEntry "USEMO2CUSTOMINSTALLER" "$USEMO2CUSTOMINSTALLER" "$STLDEFGLOBALCFG"
+		fi
 	fi
 }
 

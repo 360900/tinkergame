@@ -71,21 +71,21 @@ make install-user       # current user (~/.local)
 ```
 
 The install requires Bash, Make, YAD, Git, Wget, Tar, Unzip, `jq`
-(custom Proton and shader repository data), `xxd`, `bsdtar` or 7-Zip (Mod
-Organizer 2), the X11 tools `xprop`, `xrandr`, and `xwininfo`, and
-`switcheroo-control` (finds the dedicated GPU on multi-GPU systems). Optional
-integrations add their own dependencies.
+(custom Proton and shader repository data), `xxd`, the X11 tools
+`xprop`, `xrandr`, and `xwininfo`, and `switcheroo-control` (finds the dedicated
+GPU on multi-GPU systems). Optional integrations add their own
+dependencies.
 
 Debian/Ubuntu:
 
 ```sh
-sudo apt-get install bash yad git wget tar unzip jq xxd 7zip x11-xserver-utils x11-utils switcheroo-control
+sudo apt-get install bash yad git wget tar unzip jq xxd x11-xserver-utils x11-utils switcheroo-control
 ```
 
 Arch:
 
 ```sh
-sudo pacman -S bash git jq libarchive tar unzip wget xxd xorg-xprop xorg-xrandr xorg-xwininfo yad switcheroo-control
+sudo pacman -S bash git jq tar unzip wget xxd xorg-xprop xorg-xrandr xorg-xwininfo yad switcheroo-control
 ```
 
 Enable the switcheroo-control service if your distribution does not:
@@ -94,6 +94,9 @@ Enable the switcheroo-control service if your distribution does not:
 `xdotool` is optional. Without it, the X11 window automation features
 (toggling open windows, picking or focusing the game window, IGCS, the UUU
 patch, side-by-side VR and pausing from the tray icon) are skipped.
+
+Installing Mod Organizer 2 needs `bsdtar` (`libarchive-tools` on Debian/Ubuntu,
+`libarchive` on Arch) or 7-Zip.
 
 Frame generation needs an x86_64 system. TinkerGame installs MAKO Renderer
 into `~/.local` the first time a game uses it and keeps it up to date. An

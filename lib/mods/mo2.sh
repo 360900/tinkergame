@@ -8,18 +8,20 @@
 # latest stable MO2 release archive, e.g. Mod.Organizer-2.5.2.7z
 function getLatestMO2Ver {
 	MO2SET="Mod.Organizer"
-	MO2SETUP="$(getLatestGitHubExeVer "$MO2SET" "$MO2PROJURL" "1")"
-	MO2SETUP="${MO2SETUP:+${MO2SETUP%.exe}.7z}"
+	MO2SETUP="$(getLatestGitHubExeVer "$MO2SET" "$MO2PROJURL" "1" '-[0-9.]+\.7z')"
 	writelog "INFO" "${FUNCNAME[0]} - Latest '$MO2SET' release: '${MO2SETUP:-none found}'"
 }
 
 function dlLatestMO2 {
-	# Custom archive
-	# Only download MO2 if MO2CUSTOMINSTALLER is disabled, AND if a custom installer is not valid (if undefined, or $NON, or doesn't exist)
+	# Custom archive, unless disabled or invalid
 	if [ "$USEMO2CUSTOMINSTALLER" -eq 1 ] && checkCustomModToolInstaller "ModOrganizer 2" "$MO2CUSTOMINSTALLER"; then
-		writelog "INFO" "${FUNCNAME[0]} - Valid ModOrganizer 2 custom archive found ('$MO2CUSTOMINSTALLER') -- Using this to install MO2 instead of downloading from GitHub"
-		MO2SPATH="$( realpath "$MO2CUSTOMINSTALLER" )"
-		return
+		if [[ "${MO2CUSTOMINSTALLER,,}" == *.7z ]]; then
+			writelog "INFO" "${FUNCNAME[0]} - Valid ModOrganizer 2 custom archive found ('$MO2CUSTOMINSTALLER') -- Using this to install MO2 instead of downloading from GitHub"
+			MO2SPATH="$( realpath "$MO2CUSTOMINSTALLER" )"
+			return
+		fi
+		writelog "WARN" "${FUNCNAME[0]} - Custom ModOrganizer 2 file '$MO2CUSTOMINSTALLER' is not a .7z release archive -- Downloading from GitHub instead"
+		notiShow "$(strFix "$NOTY_MO2NOT7Z" "$MO2CUSTOMINSTALLER")"
 	fi
 
 	# Regular download from GitHub
@@ -112,11 +114,23 @@ function setMO2Vars {
 
 		writelog "INFO" "${FUNCNAME[0]} - Using $SETMO2PROT for $MO"
 		setModWine "SETMO2PROT" "MO2RUNPROT" "MO2WINE"
+		checkMO2Wine
 	fi
 }
 
-# Helper to check if custom exe for mod tool is valid
-# $1 = name of tool (for display purpses), $2 = path to custom executable
+# MO2 2.5+ needs Wine 8.21+ (Proton 9+): https://gitlab.winehq.org/wine/wine/-/merge_requests/3931
+function checkMO2Wine {
+	local WV
+	[ -x "$MO2WINE" ] || return
+	WV="$("$MO2WINE" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+' | head -n1)"
+	if [ -n "$WV" ] && [ "$(printf '%s\n' 8.21 "$WV" | sort -V | head -n1)" != "8.21" ]; then
+		writelog "WARN" "${FUNCNAME[0]} - '$SETMO2PROT' has Wine $WV, but $MO 2.5 or newer needs Wine 8.21 or newer (Proton 9 or newer)" "E"
+		notiShow "$(strFix "$NOTY_MO2OLDWINE" "$SETMO2PROT" "$WV")"
+	fi
+}
+
+# Helper to check if custom installer file for mod tool is valid
+# $1 = name of tool (for display purposes), $2 = path to custom installer file
 # Intended for commandline primarily, not installMO2/etc directly - Could probably be re-used for Vortex
 function checkCustomModToolInstaller {
 	if [ -z "$1" ]; then
@@ -125,17 +139,17 @@ function checkCustomModToolInstaller {
 
 	if [ -n "$2" ] && [ "$2" != "$NON" ]; then  # Ensure file is given
 		if [ -f "$2" ] && [ -s "$2" ]; then  # Ensure file is file and is > 0bytes
-			writelog "INFO" "${FUNCNAME[0]} - Got valid $1 executable '$2' is a valid file -- Will use this to install $1"
-			echo "Got valid $1 executable '$2' is a valid file -- Will use this to install $1"
+			writelog "INFO" "${FUNCNAME[0]} - Custom $1 file '$2' is a valid file -- Will use this to install $1"
+			echo "Custom $1 file '$2' is a valid file -- Will use this to install $1"
 			return 0
 		else
-			writelog "INFO" "${FUNCNAME[0]} - Custom $1 executable '$2' is not a valid file -- Skipping"
-			echo "Custom $1 executable '$2' is not a valid file -- Skipping"
+			writelog "INFO" "${FUNCNAME[0]} - Custom $1 file '$2' is not a valid file -- Skipping"
+			echo "Custom $1 file '$2' is not a valid file -- Skipping"
 			return 1
 		fi
 	else
-		writelog "INFO" "${FUNCNAME[0]} - Custom executable ('$2') is not defined -- Skipping"
-		echo "Custom executable ('$2') is not defined -- Skipping"
+		writelog "INFO" "${FUNCNAME[0]} - Custom file ('$2') is not defined -- Skipping"
+		echo "Custom file ('$2') is not defined -- Skipping"
 		return 1
 	fi
 }
@@ -149,6 +163,10 @@ function installMO2 {
 			writelog "SKIP" "${FUNCNAME[0]} - '$MO2EXE' does already exists - nothing to install - skipping"
 		elif [ -f "$MO2INSTFAIL" ]; then
 			writelog "SKIP" "${FUNCNAME[0]} - '$MO2INSTFAIL' found - seems like installation failed previously - skipping further attempts to avoid loops"
+		elif [ -z "$(find7zX)" ]; then
+			writelog "ERROR" "${FUNCNAME[0]} - '$BSDTAR' or 7-Zip is required to install $MO" "E"
+			notiShow "$(strFix "$NOTY_NOTFOUND" "$BSDTAR/7z")"
+			return 1
 		else
 			if [ -f "$MO2RUNPROT" ]; then
 				writelog "INFO" "${FUNCNAME[0]} - Using '$MO2RUNPROT' for installation" "E"
@@ -158,7 +176,16 @@ function installMO2 {
 				writelog "INFO" "${FUNCNAME[0]} - Installing '$MO2SPATH' into '$MO2PFX'"
 				notiShow "$(strFix "$NOTY_INSTSTART" "${MO2SPATH##*/}")"
 				mkProjDir "$MO2PFX/$MOERDIR"
-				extract7z "$MO2SPATH" "$MO2PFX/$MOERDIR"
+				if ! extract7z "$MO2SPATH" "$MO2PFX/$MOERDIR"; then
+					writelog "ERROR" "${FUNCNAME[0]} - Extracting '$MO2SPATH' failed" "E"
+					notiShow "$(strFix "$NOTY_MO2EXTRACTFAIL" "${MO2SPATH##*/}")"
+					# retry next time, with a fresh download if it came from GitHub
+					rm -f "$MO2EXE"
+					if [ "${MO2SPATH%/*}" == "$MO2DLDIR" ]; then
+						rm -f "$MO2SPATH"
+					fi
+					return 1
+				fi
 
 				if [ ! -f "$MO2EXE" ]; then
 					writelog "WARN" "${FUNCNAME[0]} - '$MO2EXE' not found after installation, creating '$MO2INSTFAIL' to avoid further attempts"

@@ -47,12 +47,6 @@ function checkIntDeps {
 			fi
 		done <<< "$(sed -n "/^#STARTINTDEPS/,/^#ENDINTDEPS/p;/^#ENDINTDEPS/q" "$TGSRC_COMMON" | grep -v "^#" | cut -d '=' -f1)"
 
-		if [ -z "$(find7zX)" ]; then
-			writelog "ERROR" "${FUNCNAME[0]} - $BSDTAR or 7z not found!" "E"
-			notiShow "$(strFix "$NOTY_NOTFOUND" "$BSDTAR/7z")"
-			DEPSMISSING=1
-		fi
-
 		if [ -z "$YAD" ]; then
 			YAD="$(command -v "yad")"
 		fi

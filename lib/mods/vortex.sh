@@ -22,16 +22,21 @@ function getLatestGitHubExeVer {
     LATESTTAG="$("$WGET" -q "${TAGSURL}" -O - 2> >(grep -v "SSL_INIT") | grep -m1 "$TAGSGREP" | grep -oE "${TAGSGREP}[^\"]+")"
     LATESTVER="${LATESTTAG##*/}"
 
-	getGitHubExeVer "$SETUPNAME" "$PROJURL" "$LATESTVER"
+	getGitHubExeVer "$SETUPNAME" "$PROJURL" "$LATESTVER" "$4"
 }
 
 # Get GitHub release information for a given version tag -- Used by getLatestGitHubExeVer and can also be used standalone i.e. for downloading a specific Vortex version.
+# $4: optional ERE for the rest of the asset name after $1, to match exactly one asset name
 function getGitHubExeVer {
 	SETUPNAME="$1"
 	PROJURL="$2"
 	TAG="$3"
 
-	"$WGET" -q "${PROJURL}/releases/expanded_assets/${TAG}" -O - 2> >(grep -v "SSL_INIT") | grep "exe" | grep -m1 "$SETUPNAME" | grep -oE "${SETUPNAME}[^\"]+"
+	"$WGET" -q "${PROJURL}/releases/expanded_assets/${TAG}" -O - 2> >(grep -v "SSL_INIT") | if [ -n "$4" ]; then
+		grep -oE "/${SETUPNAME}$4\"" | head -n1 | tr -d '/"'
+	else
+		grep "exe" | grep -m1 "$SETUPNAME" | grep -oE "${SETUPNAME}[^\"]+"
+	fi
 }
 
 #### VORTEX START: ####
