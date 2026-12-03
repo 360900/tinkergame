@@ -148,6 +148,7 @@ function makoPct {
 
 # refresh rate of the primary (else first) active display in Hz
 function makoRefreshRate {
+	# shellcheck disable=SC2016 # awk program
 	"$XRANDR" --current 2>/dev/null | "$AWKBIN" '
 		/ connected/ { p = / primary / }
 		/\*/ && (p || !r) { for (i = 2; i <= NF; i++) if ($i ~ /\*/) { r = $i + 0; if (p) exit } }
