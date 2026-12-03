@@ -89,6 +89,7 @@ function migrateCfgOption {
 			# If INSTALL_RESHADE was ever on, disable it and force USERESHADE to 1 as these options are equivalent now
 			touch "$FUPDATE"
 			updateConfigEntry "INSTALL_RESHADE" "$INSTALL_RESHADE" "$STLGAMECFG"
+			touch "$FUPDATE"
 			updateConfigEntry "USERESHADE" "$USERESHADE" "$STLGAMECFG"
 		fi
 	fi
