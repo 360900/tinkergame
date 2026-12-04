@@ -107,6 +107,13 @@ function migrateCfgOption {
 			touch "$FUPDATE"
 			updateConfigEntry "USEMO2CUSTOMINSTALLER" "$USEMO2CUSTOMINSTALLER" "$STLDEFGLOBALCFG"
 		fi
+	elif [ "$1" == "$STLURLCFG" ]; then
+		# PROJECTPAGE is not configurable: drop stale copies like a migrated STL url.conf
+		if grep -q "^PROJECTPAGE=" "$STLURLCFG"; then
+			writelog "INFO" "${FUNCNAME[0]} - Removing obsolete 'PROJECTPAGE' from '$STLURLCFG'"
+			sed -i '/^PROJECTPAGE=/d' "$STLURLCFG"
+			PROJECTPAGE="${PPW%/wiki}"
+		fi
 	fi
 }
 

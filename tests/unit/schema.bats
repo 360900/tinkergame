@@ -14,7 +14,7 @@ setup() {
 }
 
 @test "tgSchemaKeys: scope key counts match the schema" {
-	[ "$(tgSchemaKeys "url" | grep -c .)" -eq 37 ]
+	[ "$(tgSchemaKeys "url" | grep -c .)" -eq 36 ]
 	[ "$(tgSchemaKeys "gui" | grep -c .)" -eq 4 ]
 	[ "$(tgSchemaKeys "global" | grep -c .)" -eq 136 ]
 	[ "$(tgSchemaKeys "default_template" | grep -c .)" -eq 211 ]
@@ -26,7 +26,7 @@ setup() {
 }
 
 @test "tgSchemaKeys: first and last keys of each scope are pinned" {
-	[ "$(tgSchemaKeys "url" | head -1)" = "PROJECTPAGE" ]
+	[ "$(tgSchemaKeys "url" | head -1)" = "CP_PROTONGE" ]
 	[ "$(tgSchemaKeys "url" | tail -1)" = "IGCSZIP" ]
 	[ "$(tgSchemaKeys "gui" | head -1)" = "WINX" ]
 	[ "$(tgSchemaKeys "gui" | tail -1)" = "POSY" ]
@@ -47,7 +47,7 @@ setup() {
 @test "tgSchemaDesc: raw description templates are returned unexpanded" {
 	[ "$(tgSchemaDesc "global" "STLLANG")" = '$DESC_STLLANG' ]
 	[ "$(tgSchemaDesc "url" "RESHADEDLURL")" = '${RESH} DL URL' ]
-	[ -z "$(tgSchemaDesc "url" "PROJECTPAGE")" ]
+	[ -z "$(tgSchemaDesc "gui" "POSX")" ]
 }
 
 @test "tgExpandDesc: expands \$VAR references from the environment" {

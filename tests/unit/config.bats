@@ -44,14 +44,24 @@ setup() {
 	grep -vq "$STLCFGDIR" "$f"
 }
 
-@test "saveCfg: creates url.conf with all 37 keys and the url preamble" {
+@test "saveCfg: creates url.conf with all 36 keys and the url preamble" {
 	local f="$BATS_TEST_TMPDIR/url.conf"
 	saveCfg "$f" X
-	[ "$(grep -cE '^[A-Z0-9_]+=' "$f")" -eq 37 ]
+	[ "$(grep -cE '^[A-Z0-9_]+=' "$f")" -eq 36 ]
 	[ "$(sed -n 2p "$f")" = "##########################" ]
 	[ "$(sed -n 3p "$f")" = "## Url Config:" ]
 	[ "$(sed -n 4p "$f")" = "##########################" ]
-	[ "$(sed -n 5p "$f")" = 'PROJECTPAGE="https://github.com/360900/tinkergame"' ]
+	[ "$(sed -n 6p "$f")" = 'CP_PROTONGE="https://github.com/GloriousEggroll/proton-ge-custom"' ]
+	! grep -q '^PROJECTPAGE=' "$f"
+}
+
+@test "loadCfg: a stale PROJECTPAGE in url.conf is dropped and ignored" {
+	STLURLCFG="$BATS_TEST_TMPDIR/url.conf"
+	local OWN="$PROJECTPAGE"
+	printf '%s\n' 'PROJECTPAGE="https://github.com/sonic2kk/steamtinkerlaunch"' 'CP_PROTONGE="x"' > "$STLURLCFG"
+	loadCfg "$STLURLCFG" X || true	# not errexit-safe
+	[ "$PROJECTPAGE" = "$OWN" ]
+	[ "$(cat "$STLURLCFG")" = 'CP_PROTONGE="x"' ]
 }
 
 @test "saveCfg: url.conf writes the fixed RESHADEPROJURL key (regression: was RESHADEPROJURl)" {

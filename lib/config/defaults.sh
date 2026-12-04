@@ -12,7 +12,6 @@ function setDefaultCfgValues {
 
 
 	function setDefaultCfgValuesurl {
-		if [ -z "$PROJECTPAGE" ]; then		PROJECTPAGE="$GHURL/360900/tinkergame"; fi
 		if [ -z "$CP_PROTONGE" ]; then		CP_PROTONGE="$GHURL/GloriousEggroll/proton-ge-custom"; fi
 		if [ -z "$CP_PROTONCACHYOS" ]; then		CP_PROTONCACHYOS="$GHURL/CachyOS/proton-cachyos"; fi
 		if [ -z "$CP_PROTONTKG" ]; then		CP_PROTONTKG="$GHURL/Frogging-Family/wine-tkg-git"; fi

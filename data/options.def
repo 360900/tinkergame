@@ -12,7 +12,6 @@
 
 
 # ---- url ----
-url	PROJECTPAGE	$GHURL/360900/tinkergame	
 url	CP_PROTONGE	$GHURL/GloriousEggroll/proton-ge-custom	Proton GE DL URL
 url	CP_PROTONCACHYOS	$GHURL/CachyOS/proton-cachyos	Proton CachyOS DL URL
 url	CP_PROTONTKG	$GHURL/Frogging-Family/wine-tkg-git	Proton TKG DL URL
