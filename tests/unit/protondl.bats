@@ -530,6 +530,15 @@ autobump_setup() {
 	[ "$USEPROTON" = "GE-Proton11-14" ]
 }
 
+@test "autoBumpGE: retries a failed download on the next launch" {
+	autobump_setup
+	dlLatestGE() { echo "$1" >> "$BATS_TEST_TMPDIR/dl.log"; return 1; }
+	USEPROTON="GE-Proton11-14"
+	autoBumpGE
+	autoBumpGE
+	[ "$(wc -l < "$BATS_TEST_TMPDIR/dl.log")" -eq 2 ]
+}
+
 @test "autoBumpGE: leaves rolling and Valve builds alone" {
 	autobump_setup
 	USEPROTON="Proton-GE Latest"

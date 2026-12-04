@@ -335,9 +335,10 @@ function autoBumpGE {
 	writelog "INFO" "${FUNCNAME[0]} - Current Proton version is $USEPROTON"
 	BUMPSTAMP="$STLDLDIR/proton-autoupdate-${DLPROV}.txt"
 	if [ -n "$1" ] || [ ! -f "$BUMPSTAMP" ] || test "$(find "$BUMPSTAMP" -mmin +1440)"; then
-		mkProjDir "$STLDLDIR"
-		date > "$BUMPSTAMP"
-		dlLatestGE "$DLPROV" "X"
+		# stamp only on success so a failed download is retried next launch
+		if dlLatestGE "$DLPROV" "X" && mkProjDir "$STLDLDIR"; then
+			date > "$BUMPSTAMP"
+		fi
 		getAvailableProtonVersions "up" X
 	else
 		writelog "SKIP" "${FUNCNAME[0]} - Checked for a new $USEPROTON release less than a day ago"
