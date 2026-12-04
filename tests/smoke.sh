@@ -60,7 +60,7 @@ fi
 # slow on large codebases and its extra checks differ between ShellCheck
 # versions). Set SHELLCHECK_OPTIONS="" to run the full analysis locally.
 if [ "${TINKERGAME_SKIP_SHELLCHECK:-0}" != 1 ] && command -v shellcheck >/dev/null 2>&1; then
-	shellcheck ${SHELLCHECK_OPTIONS:---extended-analysis=false} tinkergame uninstall.sh lib/*/*.sh tools/gen-options.sh
+	shellcheck ${SHELLCHECK_OPTIONS:---extended-analysis=false} tinkergame uninstall.sh lib/*/*.sh tools/gen-options.sh tools/gen-wiki-options.sh
 fi
 
 # Data file and consistency checks

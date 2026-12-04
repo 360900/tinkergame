@@ -19,7 +19,7 @@ jobs:
           tar -xf /tmp/shellcheck.tar.xz -C /tmp
           echo "/tmp/shellcheck-v0.10.0" >> "$GITHUB_PATH"
       - name: ShellCheck (entry point, uninstaller, all lib modules)
-        run: shellcheck --extended-analysis=false tinkergame uninstall.sh lib/*/*.sh tools/gen-options.sh
+        run: shellcheck --extended-analysis=false tinkergame uninstall.sh lib/*/*.sh tools/gen-options.sh tools/gen-wiki-options.sh
       - name: Option schema consistency (data/options.def vs generated defaults)
         run: bash tools/gen-options.sh --check
 

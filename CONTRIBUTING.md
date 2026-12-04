@@ -82,6 +82,7 @@ When adding or changing an option:
 2. Run `tools/gen-options.sh` to regenerate `lib/config/defaults.sh` (the generated file is committed; CI fails if it drifts from `data/options.def`). `tools/gen-options.sh --check` just verifies the committed file is up to date.
 3. Add the matching `GUI_*` label and `DESC_*` description strings to **all** language files in `lang/` (see [Translations](#translations)).
 4. Where the option takes effect, read it from the environment as usual (`loadCfg` exports every key). Writers and upgraders pick the option up automatically: `saveCfg` writes it into fresh configs, and `updateConfigFile` appends it to existing configs when they get upgraded to the current version (a timestamped backup of the old file is kept in `~/.config/tinkergame/backup/`).
+5. Regenerate the wiki's [Configuration Options](https://github.com/360900/tinkergame/wiki/Configuration-Options) page with `tools/gen-wiki-options.sh > <wiki clone>/Configuration-Options.md`.
 
 At runtime the schema is loaded by `lib/config/schema.sh` (functions `tgSchemaKeys`, `tgSchemaHasKey`, `tgSchemaDesc`, `tgExpandDesc`). The `tinkergame set` command uses it to validate entries.
 

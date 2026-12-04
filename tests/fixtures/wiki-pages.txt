@@ -11,6 +11,7 @@ Compatdata-Delete
 Compatdata-Redirect
 Configuration-Difference
 Configuration-Files
+Configuration-Options
 Conty
 Crash-Guess
 Custom-Command
