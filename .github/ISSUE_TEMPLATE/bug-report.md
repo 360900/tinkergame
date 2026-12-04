@@ -14,7 +14,7 @@ Feel free to search through currently open issues to see if someone else has alr
 -->
 
 ## System Information
-- TinkerGame version: <!-- e.g. v12.12 -->
+- TinkerGame version: <!-- e.g. v0.2.0-beta.3 -->
 - Distribution: <!-- e.g. Arch Linux -->
 - Installation Method: <!-- e.g. Package Manager, Flatpak -->
 
