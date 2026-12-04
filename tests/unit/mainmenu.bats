@@ -24,6 +24,8 @@ setup() {
 	cat >"$yadstub" <<'STUB'
 #!/bin/bash
 LOG="$STUB_YAD_LOG"
+# bash flushes per line: lock so concurrent plugs' multi-line records don't interleave
+logrec() { { flock 9; printf '%s:%s\n' "$1" "$2" >>"$LOG"; } 9>>"$LOG.lock"; }
 mode=""
 for a in "$@"; do
 	case "$a" in
@@ -51,7 +53,7 @@ stub_pick() {
 }
 case "$mode" in
 	notebook)
-		printf 'notebook:%s\n' "$*" >>"$LOG"
+		logrec notebook "$*"
 		rc="${STUB_YAD_RC:-0}"
 		wanted="${STUB_PLUGS:-1}"
 		# wait for all plugs to come up (like the real notebook waits for
@@ -75,7 +77,7 @@ case "$mode" in
 		exit "$rc"
 		;;
 	plug)
-		printf 'plug:%s\n' "$*" >>"$LOG"
+		logrec plug "$*"
 		plug_out() {
 			i=1
 			while [ "$i" -le "$n" ]; do
@@ -91,12 +93,12 @@ case "$mode" in
 		exit 0
 		;;
 	list)
-		printf 'list:%s\n' "$*" >>"$LOG"
+		logrec list "$*"
 		printf '%s' "$STUB_LIST_OUT"
 		exit "${STUB_LIST_RC:-0}"
 		;;
 	*)
-		printf 'form:%s\n' "$*" >>"$LOG"
+		logrec form "$*"
 		stub_pick
 		rc="${STUB_YAD_RC:-0}"
 		[ -f "$STUB_YAD_LOGDIR/picked" ] && rc=0
