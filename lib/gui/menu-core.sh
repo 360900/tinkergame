@@ -277,6 +277,7 @@ function EditorDialog {
 	resetAID "$1"
 	loadCfg "$STLGAMECFG" X
 	getAvailableCfgs
+	[ -n "$SGNAID" ] || fixShowGnAid
 
 	if [ "$BACKUPSTEAMUSER" -eq 1 ]; then
 		EXID="$BACKEX/exclude-${AID}.txt"

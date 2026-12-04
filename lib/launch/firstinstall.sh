@@ -118,7 +118,7 @@ function CreateCustomEvaluatorScript {
 		TEVALSCSEL="$NON"
 	fi
 
-	GUITEXT1="$(strFix "$GUI_FOUNDEVALSC" "$FOUNDEVALSC")"
+	GUITEXT1="$(strFix "$GUI_FOUNDEVALSC" "${FOUNDEVALSC:-$NON}")"
 	GUITEXT2="$(strFix "$GUI_TEVALSCSEL" "$TEVALSCSEL")"
 	GUITEXT3="$(strFix "$GUI_ADDEVALSC" "$SHADDESTDIR")"
 
