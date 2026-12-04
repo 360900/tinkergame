@@ -9,6 +9,7 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 TGOPTDEF="$ROOT/data/options.def"
 ENTRIES="$ROOT/lib/gui/settings-entries.sh"
 W="https://github.com/360900/tinkergame/wiki"
+# shellcheck disable=SC2034 # read by tgExpandDesc
 PROGNAME="TinkerGame"
 
 # shellcheck source=/dev/null
@@ -47,7 +48,7 @@ for scope in global default_template; do
 		[ -n "$key" ] || continue
 		gl="GUI_$key"
 		d="${DEF[$scope:$key]}"
-		[ "$d" = '$NON' ] && d="none"
+		[ "$d" = "\$NON" ] && d="none"
 		[ -n "$d" ] && d="\`$(md "$d")\`"
 		ROWS[${CAT[$key]:-Other}]+="| \`$key\` | $(md "${!gl:-}") | $sc | $d | $(md "$(tgExpandDesc "$(tgSchemaDesc "$scope" "$key")")") |"$'\n'
 	done < <(tgSchemaKeys "$scope")
