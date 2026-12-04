@@ -4,7 +4,13 @@
 
 ![TinkerGame main menu](docs/img/tinkergame-main-gui.png)
 
-> **Warning!** This project is in beta! Expect bugs and some breaking changes.
+> [!WARNING]
+> This project is in beta. Expect bugs and some breaking changes.
+
+> [!IMPORTANT]
+> Coming from [SteamTinkerLaunch](https://github.com/sonic2kk/steamtinkerlaunch)?
+> TinkerGame is a breaking rename and does not read the old configuration.
+> Read [MIGRATION.md](MIGRATION.md) before installing.
 
 TinkerGame is a Linux game-launch wrapper for Steam. It gives each game a
 small graphical control panel for Proton, Wine, Gamescope, MangoHud, mod
@@ -13,17 +19,24 @@ managers, launch commands, environment variables, and troubleshooting tools.
 It supports Proton games, native Linux games, non-Steam games launched through
 Steam, X11, Wayland, and Steam Deck game mode.
 
+> [!NOTE]
 > TinkerGame is independent software. It is not affiliated with Valve or
 > Steam. Use third-party tools and game modifications at your own risk.
 
-## Documentation
+## Quick Start
 
-The [TinkerGame wiki](https://github.com/360900/tinkergame/wiki) covers every
-feature category with detailed pages, including the [Install
-guide](https://github.com/360900/tinkergame/wiki/Installation), use as a
-[Steam Compatibility Tool](https://github.com/360900/tinkergame/wiki/Steam-Compatibility-Tool),
-and per-feature options. Every TinkerGame window can also open the matching
-wiki page with the F1 key.
+1. Install the [dependencies](#dependencies).
+2. Download the [latest release](https://github.com/360900/tinkergame/releases/latest),
+   extract it, and run the installer from the extracted folder:
+
+   ```sh
+   ./install.sh
+   ```
+
+3. Restart Steam, then select TinkerGame in a game's compatibility settings.
+
+Every TinkerGame window opens its [wiki](https://github.com/360900/tinkergame/wiki)
+page with the F1 key.
 
 ## What It Provides
 
@@ -43,111 +56,79 @@ wiki page with the F1 key.
 
 ## Install
 
-Use your distribution package manager when a TinkerGame package is available.
-ProtonUp-Qt and ProtonPlus support depends on their current release and package
-metadata.
+### Dependencies
 
-The quickest way from a source checkout is the one-command installer:
-
-```sh
-git clone https://github.com/360900/tinkergame.git
-cd tinkergame
-./install.sh
-```
-
-`./install.sh` asks whether to install for the current user only (recommended,
-no root rights) or system-wide. It can also run non-interactively:
-
-```sh
-./install.sh --user     # install to ~/.local, no sudo
-./install.sh --system   # install to /usr, uses sudo
-```
-
-The same with plain make:
-
-```sh
-sudo make install       # system-wide (/usr)
-make install-user       # current user (~/.local)
-```
-
-The install requires Bash, Make, YAD, Git, Wget, Tar, Unzip, `jq`
-(custom Proton and shader repository data), `xxd`, the X11 tools
-`xprop`, `xrandr`, and `xwininfo`, and `switcheroo-control` (finds the dedicated
-GPU on multi-GPU systems). Optional integrations add their own
-dependencies.
-
-Debian/Ubuntu:
-
-```sh
-sudo apt-get install bash yad git wget tar unzip jq xxd x11-xserver-utils x11-utils switcheroo-control
-```
+TinkerGame needs Bash, Make, YAD 7.2 or newer, Git, Wget, Tar, Unzip, `jq`,
+`xxd`, `xprop`, `xrandr`, `xwininfo`, and `switcheroo-control`.
 
 Arch:
 
 ```sh
-sudo pacman -S bash git jq tar unzip wget xxd xorg-xprop xorg-xrandr xorg-xwininfo yad switcheroo-control
+sudo pacman -S bash make yad git wget tar unzip jq xxd xorg-xprop xorg-xrandr xorg-xwininfo switcheroo-control
 ```
+
+Fedora:
+
+```sh
+sudo dnf install bash make yad git wget tar unzip jq xxd xprop xrandr xwininfo switcheroo-control
+```
+
+Debian/Ubuntu:
+
+```sh
+sudo apt install bash make git wget tar unzip jq xxd x11-xserver-utils x11-utils switcheroo-control
+```
+
+openSUSE:
+
+```sh
+sudo zypper install bash make git wget tar unzip jq xxd xprop xrandr xwininfo switcheroo-control
+```
+
+Debian, Ubuntu, and openSUSE do not ship YAD 7.2 or newer. After installing
+TinkerGame, run `tinkergame config yad ai` to download a YAD AppImage, or see
+the [YAD wiki page](https://github.com/360900/tinkergame/wiki/Yad). The
+AppImage needs FUSE 2: `libfuse2t64` on Debian 13 and Ubuntu 24.04 or newer,
+`libfuse2` elsewhere.
 
 Enable the switcheroo-control service if your distribution does not:
 `sudo systemctl enable --now switcheroo-control`.
 
-`xdotool` is optional. Without it, the X11 window automation features
-(toggling open windows, picking or focusing the game window, IGCS, the UUU
-patch, side-by-side VR and pausing from the tray icon) are skipped.
+Some features need extra tools, such as `xdotool` for X11 window automation
+or `bsdtar` for Mod Organizer 2. See the
+[optional dependencies](https://github.com/360900/tinkergame/wiki/Installation#optional-dependencies).
 
-Installing Mod Organizer 2 needs `bsdtar` (`libarchive-tools` on Debian/Ubuntu,
-`libarchive` on Arch) or 7-Zip.
+### Installer
 
-Frame generation needs an x86_64 system. TinkerGame installs MAKO Renderer
-into `~/.local` the first time a game uses it and keeps it up to date. An
-installed `mako-render` package or MAKO Decky is used as is.
+`./install.sh` asks whether to install for the current user (recommended, no
+root rights) or system-wide. Pass `--user` or `--system` to skip the question.
+For a user install, make sure `~/.local/bin` is in `PATH`.
 
-[Protontricks](https://github.com/Matoking/protontricks) is optional. The
-Install Windows components tool uses it to open Winetricks with the game's
-Proton version, and falls back to plain Winetricks without it.
+[ProtonPlus](https://github.com/Vysp3r/ProtonPlus) 0.6.9 or newer can also
+install and update TinkerGame. To try unreleased changes, clone this
+repository and run `./install.sh` from it.
 
-When installed for the current user, make sure `~/.local/bin` is in `PATH`.
+### Steam Deck
 
-For distribution packaging, `DESTDIR` stages files without changing the
-runtime prefix embedded in the installed scripts:
+In Desktop Mode, download TinkerGame, open a terminal in its folder, and run
+`./tinkergame`. It installs itself to `~/tg`, downloads its own dependencies,
+and registers as a compatibility tool. Steam Deck support gets little
+testing; see the [Steam Deck wiki page](https://github.com/360900/tinkergame/wiki/Steam-Deck).
 
-```sh
-make PREFIX=/usr DESTDIR="$PWD/pkg" install
-```
+### Uninstall
 
-An Arch Linux package recipe is provided at
-[`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD).
-
-To uninstall, run the uninstaller from this checkout - it scans the usual
-install locations (user and system), removes every TinkerGame installation it
-finds, and also removes the Steam compatibility-tool registration:
-
-```sh
-./uninstall.sh
-```
-
-The default keeps your settings, cache, downloaded tools, and game data. Add
-`--purge` to remove those as well, and `--yes` to skip the confirmation
-prompt. If system files are not writable by your user, rerun it with `sudo`.
-
-Older releases also installed a `tinkergame-uninstall` command; current
-releases no longer ship it. Use `./uninstall.sh` instead - it removes a
-leftover helper from old installations as well.
+Run `./uninstall.sh` from the downloaded folder. It removes every TinkerGame
+installation it finds and the Steam compatibility tool, and keeps your
+settings and downloads unless you add `--purge`.
 
 ## Use With Steam
 
 ### Proton games
 
-Installing TinkerGame registers it as a Steam compatibility tool
-automatically. If the registration was removed, or you installed without
-running the registration step, re-register it:
-
-```sh
-tinkergame compat add
-```
-
-Select TinkerGame in the game's compatibility settings, or set it as the
-default compatibility tool in Steam's Steam Play settings.
+Installing TinkerGame registers it as a Steam compatibility tool. Select it in
+the game's compatibility settings, or set it as the default in Steam's Steam
+Play settings. If the registration is missing, restore it with
+`tinkergame compat add`.
 
 ### Native Linux games
 
@@ -157,63 +138,26 @@ Set this as the game's launch option:
 tinkergame %command%
 ```
 
-Use only one integration method per game. Do not select TinkerGame as a
-compatibility tool and add it as a launch option at the same time.
+Use only one method per game: either the compatibility tool or the launch
+option, not both.
 
 ### Command line
 
-Run `tinkergame help` for the complete command list. Useful commands include:
-
-```sh
-tinkergame settings
-tinkergame config dir
-tinkergame version
-tinkergame help
-```
+Run `tinkergame help` for the complete command list, for example
+`tinkergame settings` or `tinkergame config dir`.
 
 ## Configuration
 
-User configuration is stored under:
-
-```text
-${XDG_CONFIG_HOME:-$HOME/.config}/tinkergame
-```
-
-Logs are stored in the configuration directory and temporary startup logs are
-stored under `/dev/shm/tinkergame`.
-
-This is a full breaking rename. Existing users should read
-[MIGRATION.md](MIGRATION.md) before installing.
+Settings are stored in `${XDG_CONFIG_HOME:-$HOME/.config}/tinkergame`. Logs
+are written to its `logs` folder, and the log of the last run to
+`/dev/shm/tinkergame/tinkergame.log`.
 
 ## Troubleshooting
 
-Start with the latest log from the configured `logs` directory and the startup
-log under `/dev/shm/tinkergame`. Verify a source checkout with:
-
-```sh
-make build   # syntax-check the entry point and all lib/ modules
-make check   # smoke checks
-```
-
-When reporting a problem, include the TinkerGame version, distribution,
-desktop or game mode, display server, YAD version, game AppID, and relevant log
-sections. Remove personal paths and tokens first.
-
-## Credits
-
-TinkerGame is a rename and continuation of
-[SteamTinkerLaunch](https://github.com/sonic2kk/steamtinkerlaunch), the project
-this repo was forked from, and builds on the work of its many contributors.
-TinkerGame's parent project was created by
-[`frostworx`](https://github.com/frostworx) and long maintained by
-[`sonic2kk`](https://github.com/sonic2kk), with help from the broader
-[SteamTinkerLaunch](https://github.com/sonic2kk/steamtinkerlaunch) community
-over the years.
-
-The complete history of the code remains available through this repository's
-git log. This project is licensed under the GPLv3, as was its upstream
-[SteamTinkerLaunch](https://github.com/sonic2kk/steamtinkerlaunch); see
-[LICENSE](LICENSE).
+Check the [Troubleshooting wiki page](https://github.com/360900/tinkergame/wiki/Troubleshooting)
+first. To report a problem, [open a bug report](https://github.com/360900/tinkergame/issues/new?template=bug-report.md)
+with `/dev/shm/tinkergame/tinkergame.log` from right after the problem
+happened. Remove personal paths and tokens first.
 
 ## Development
 
@@ -221,15 +165,25 @@ TinkerGame is primarily Bash. The main script remains intentionally portable,
 but new code should use arrays for external command arguments, quote paths, and
 handle optional dependencies explicitly.
 
-Run the local checks with:
-
 ```sh
-make build          # syntax-check the entry point and all modules
-make check          # smoke checks
-./tests/run.sh unit # full unit test suite
+make build   # syntax-check the entry point and all modules
+make check   # smoke checks
+make test    # full unit test suite
 ```
 
+Packagers can stage files with `DESTDIR` without changing the runtime prefix:
+`make PREFIX=/usr DESTDIR="$PWD/pkg" install`. An Arch recipe is in
+[`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD).
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development notes.
+
+## Credits
+
+TinkerGame is a rename and continuation of
+[SteamTinkerLaunch](https://github.com/sonic2kk/steamtinkerlaunch), created by
+[`frostworx`](https://github.com/frostworx) and long maintained by
+[`sonic2kk`](https://github.com/sonic2kk), with help from its community. The
+complete history of the code remains in this repository's git log.
 
 ## License
 
