@@ -84,6 +84,7 @@ PEV-PE32-file-analysis
 Paths
 Pause-Unpause
 Playtime
+PrimeRun
 Proton
 Proton-Autoupdate
 Proton-KillSwitch
