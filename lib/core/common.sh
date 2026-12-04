@@ -12,7 +12,7 @@
 PREFIX="/usr"
 PROGNAME="TinkerGame"
 NICEPROGNAME="TinkerGame"
-PROGVERS="v0.2.0-beta.2"
+PROGVERS="v0.2.0-beta.3"
 PROGCMD="${0##*/}"
 SHOSTL="tg"
 # Must match the internal name written into 'compatibilitytool.vdf' ('Proton-tg'),
