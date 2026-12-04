@@ -34,7 +34,8 @@ function tgHaveXdo {
 
 function checkIntDeps {
 
-	if [ "$SKIPINTDEPCHECK" -eq 1 ] || [ "$1" == "yad" ]; then
+	# 'config yad' must run without a usable yad, to set one up
+	if [ "$SKIPINTDEPCHECK" -eq 1 ] || { [ "$1" == "config" ] && [ "$2" == "yad" ]; }; then
 		writelog "INFO" "${FUNCNAME[0]} - Skipping dependency check for internally used programs"
 	else
 		DEPSMISSING=0

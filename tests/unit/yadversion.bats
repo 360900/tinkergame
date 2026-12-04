@@ -85,3 +85,11 @@ tg_fakeyad() {
 	run checkIntDeps
 	grep -q "YAD=\"$YAD\"" "$STLDEFGLOBALCFG"
 }
+
+@test "checkIntDeps: 'config yad' runs with a yad that is too old" {
+	# It is how a missing or old yad gets replaced, so the gate must not block it
+	tg_fakeyad "0.40.0"
+	run checkIntDeps config yad ai
+	[ "$status" -eq 0 ]
+	run ! grep -q "too old" <<< "$output"
+}
