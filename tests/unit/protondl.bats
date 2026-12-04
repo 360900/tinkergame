@@ -539,6 +539,15 @@ autobump_setup() {
 	[ "$(wc -l < "$BATS_TEST_TMPDIR/dl.log")" -eq 2 ]
 }
 
+@test "autoBumpProton: moves to the newest official Proton, never a custom build" {
+	autobump_setup
+	AUTOBUMPPROTON=1
+	printf '%s\n' "Proton 9.0;/g/proton" >> "$PROTONCSV"
+	USEPROTON="Proton 9.0"
+	autoBumpProton
+	[ "$USEPROTON" = "Proton 10.0" ]
+}
+
 @test "autoBumpGE: leaves rolling and Valve builds alone" {
 	autobump_setup
 	USEPROTON="Proton-GE Latest"

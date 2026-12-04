@@ -362,10 +362,9 @@ function autoBumpGE {
 }
 
 function autoBumpProton {
-	if [ "$AUTOBUMPPROTON" -eq 1 ] && grep -v -q -E "^GE|cachyos-" <<< "$USEPROTON" && [ "$ISGAME" -eq 2 ]; then
+	if [ "$AUTOBUMPPROTON" -eq 1 ] && grep -v -q -E "^GE|-GE|cachyos-" <<< "$USEPROTON" && [ "$ISGAME" -eq 2 ]; then
 		writelog "INFO" "${FUNCNAME[0]} - Current Proton version is $USEPROTON"
-		NEWESTPROTON="$(grep -v "^GE" "$PROTONCSV" | sort -V | tail -n1)"
-		NEWESTPROTON="${NEWESTPROTON%%;*}"
+		NEWESTPROTON="$(cut -d ';' -f1 "$PROTONCSV" | grep -v -E "^GE|-GE|cachyos-" | sort -V | tail -n1)"
 		if [ "$NEWESTPROTON" == "$USEPROTON" ]; then
 			writelog "SKIP" "${FUNCNAME[0]} - $USEPROTON is already the newest official Proton version"
 		else
