@@ -397,6 +397,15 @@ function MainMenu {
 	loadCfg "$CUMETA/$AID.conf" X
 	loadCfg "$GEMETA/$AID.conf" X
 
+	# once per run (the menu reopens after every submenu), before pollWinRes times out waiting behind them
+	MMTGUPDATE="$(getTgUpdate)"
+	if [ -n "$MMTGUPDATE" ] && [ -z "$TGUPDASKED" ]; then
+		TGUPDASKED=1
+		tgUpdateDialog "$MMTGUPDATE"
+	fi
+	checkTgUpdate &
+	dgpuServiceDialog
+
 	export CURWIKI="$PPW/Main-Menu"
 	TITLE="${PROGNAME}-MainMenu"
 	if [ "$ONSTEAMDECK" -eq 1 ]; then
@@ -420,15 +429,6 @@ function MainMenu {
 	# plain tooltips unless there is game specific info for them below
 	TT_OPENURL=""
 	TT_GAFI=""
-
-	# once per run: the menu is reopened after every submenu
-	MMTGUPDATE="$(getTgUpdate)"
-	if [ -n "$MMTGUPDATE" ] && [ -z "$TGUPDASKED" ]; then
-		TGUPDASKED=1
-		tgUpdateDialog "$MMTGUPDATE"
-	fi
-	checkTgUpdate &
-	dgpuServiceDialog
 
 	# Last played date/time
 	if [ -n "$LAPL" ]; then
