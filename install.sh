@@ -54,7 +54,6 @@ done
 command -v make >/dev/null 2>&1 || die "'make' is required but was not found"
 test -f Makefile || die "run this script from a TinkerGame checkout (Makefile not found)"
 command -v yad >/dev/null 2>&1 || printf '%s\n' "note: 'yad' was not found - TinkerGame needs it at runtime"
-command -v switcherooctl >/dev/null 2>&1 || printf '%s\n' "note: 'switcherooctl' (switcheroo-control) was not found - TinkerGame needs it to find the dedicated GPU"
 
 if [ -z "$MODE" ]; then
 	printf '%s\n' "" "Where should TinkerGame be installed?" \
@@ -106,17 +105,32 @@ if [ -e "$BINDIR/tinkergame-uninstall" ]; then
 	fi
 fi
 
-# switcheroo-control only lists the dedicated GPU while its service runs
+# switcheroo-control finds the dedicated GPU, but only while its service runs
+. lib/core/switcheroo.sh
 CARDS="$(find /sys/class/drm -maxdepth 1 -name 'card[0-9]*' ! -name 'card*-*' 2>/dev/null | wc -l)"
-if [ "$CARDS" -ge 2 ] && [ -d /run/systemd/system ] && command -v switcherooctl >/dev/null 2>&1 && [ -z "$(switcherooctl list 2>/dev/null)" ]; then
+SWCMD="systemctl enable --now switcheroo-control.service"
+SWASK=""
+if [ "$CARDS" -lt 2 ]; then
+	:
+elif ! switcherooInstalled; then
+	if [ -d /run/systemd/system ] && PKG="$(switcherooInstallCmd)"; then
+		SWCMD="$PKG && $SWCMD"
+		SWASK="Found $CARDS GPUs, but switcheroo-control is not installed. Install it to switch to the dedicated GPU?"
+	else
+		echo "note: switcheroo-control is not installed, so TinkerGame can't switch to the dedicated GPU"
+	fi
+elif [ -d /run/systemd/system ] && [ -z "$(switcherooctl list 2>/dev/null)" ]; then
+	SWASK="Found $CARDS GPUs, but the switcheroo-control service is off. Enable it to switch to the dedicated GPU?"
+fi
+if [ -n "$SWASK" ]; then
 	REPLY="n"
 	if [ -t 0 ]; then
-		printf '\n%s' "Found $CARDS GPUs, but the switcheroo-control service is off. Enable it to switch to the dedicated GPU? [Y/n] "
+		printf '\n%s [Y/n] ' "$SWASK"
 		read -r REPLY || REPLY="n"
 	fi
 	case "${REPLY:-y}" in
-		[Yy]*) asRoot systemctl enable --now switcheroo-control.service || echo "note: could not enable the switcheroo-control service" ;;
-		*) echo "note: to switch to the dedicated GPU, run 'sudo systemctl enable --now switcheroo-control'" ;;
+		[Yy]*) asRoot sh -c "$SWCMD" || echo "note: could not set up switcheroo-control" ;;
+		*) echo "note: to switch to the dedicated GPU, run: sudo sh -c '$SWCMD'" ;;
 	esac
 fi
 
