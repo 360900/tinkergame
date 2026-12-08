@@ -684,10 +684,12 @@ function countDrmCards {
 
 # Set DGPUENV to the environment ('VAR=value' words) which runs a program on the dedicated GPU,
 # or to nothing if there is none to switch to: single-GPU systems, or the dedicated GPU is already the default one.
-# switcheroo-control decides which GPU is discrete per driver (amdgpu, nouveau, nvidia, i915, xe) and provides the
-# matching variables (DRI_PRIME for Mesa, the PRIME render offload variables for NVIDIA, the Vulkan driver selection).
+# switcheroo-control, or cardwire in its place, decides which GPU is discrete per driver (amdgpu, nouveau, nvidia, i915, xe)
+# and provides the matching variables (DRI_PRIME for Mesa, the PRIME render offload variables for NVIDIA, the Vulkan driver
+# selection, cardwire's own to pass its GPU blocking).
 # Before switcheroo-control 3.0 there is no 'Discrete' key, so the first non-default GPU is used, as its 'launch' did.
-# The result is cached per boot and detected again when the number of GPUs changes (e.g. an eGPU).
+# Detected once per run and again when the number of GPUs changes (e.g. an eGPU). Not cached longer: cardwire's mode
+# can change which GPUs are usable at any time.
 # DGPUNEED is 'install' or 'enable' when a missing or stopped switcheroo-control hides the dedicated GPU
 function detectDgpu {
 	local CARDS GPULIST
@@ -697,31 +699,14 @@ function detectDgpu {
 		return
 	fi
 
-	DGPUNEED=""
-	if [ -f "$DGPUSTATE" ] && [ "$(head -n1 "$DGPUSTATE")" = "$CARDS" ]; then
-		DGPUENV="$(sed -n '2p' "$DGPUSTATE")"
-		DGPUCARDS="$CARDS"
+	DGPUENV="" DGPUNEED="" DGPUCARDS="$CARDS"
+	if [ "$CARDS" -lt 2 ]; then
+		writelog "INFO" "${FUNCNAME[0]} - Only $CARDS GPU found - no dedicated GPU to switch to"
 		return
 	fi
 
-	DGPUENV=""
-	if [ "$CARDS" -lt 2 ]; then
-		writelog "INFO" "${FUNCNAME[0]} - Only $CARDS GPU found - no dedicated GPU to switch to"
-	elif ! switcherooInstalled; then
-		writelog "WARN" "${FUNCNAME[0]} - Found $CARDS GPUs, but switcheroo-control is not installed - can't detect the dedicated GPU"
-		DGPUNEED="install"
-		DGPUCARDS="$CARDS"
-		return
-	else
-		GPULIST="$("$SWITCHEROOCTL" list 2>/dev/null)"
-		if [ -z "$GPULIST" ]; then
-			# not cached: the service may just not be up yet
-			writelog "WARN" "${FUNCNAME[0]} - Found $CARDS GPUs, but '$SWITCHEROOCTL list' returned nothing - is the 'switcheroo-control' service running?"
-			DGPUNEED="enable"
-			DGPUCARDS="$CARDS"
-			return
-		fi
-
+	GPULIST="$(switcherooList)"
+	if [ -n "$GPULIST" ]; then
 		DGPUENV="$(awk '
 			/^Device:/ { n++ }
 			/^ *Default:/ { def[n] = $2 }
@@ -738,11 +723,14 @@ function detectDgpu {
 		else
 			writelog "INFO" "${FUNCNAME[0]} - No dedicated GPU besides the default one found among $CARDS GPUs"
 		fi
-	fi
-
-	DGPUCARDS="$CARDS"
-	if [ -d "${DGPUSTATE%/*}" ]; then
-		printf '%s\n%s\n' "$CARDS" "$DGPUENV" > "$DGPUSTATE"
+	elif command -v "${CARDWIRE:-cardwire}" >/dev/null; then
+		writelog "WARN" "${FUNCNAME[0]} - Found $CARDS GPUs, but cardwire's service is off - start it with 'systemctl enable --now cardwired'"
+	elif switcherooInstalled; then
+		writelog "WARN" "${FUNCNAME[0]} - Found $CARDS GPUs, but the 'switcheroo-control' service is off - can't detect the dedicated GPU"
+		DGPUNEED="enable"
+	else
+		writelog "WARN" "${FUNCNAME[0]} - Found $CARDS GPUs, but switcheroo-control is not installed - can't detect the dedicated GPU"
+		DGPUNEED="install"
 	fi
 }
 

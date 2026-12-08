@@ -10,6 +10,20 @@ function switcherooInstalled {
 	[ ! -d "${SDRUNDIR:-/run/systemd/system}" ] || systemctl cat switcheroo-control.service >/dev/null 2>&1
 }
 
+# Prints the GPUs in 'switcherooctl list' format, empty when no service provides them. Read from D-Bus, where
+# cardwire publishes them in switcheroo-control's place; switcherooctl only stands in without busctl or jq
+function switcherooList {
+	if command -v "${BUSCTL:-busctl}" >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+		"${BUSCTL:-busctl}" --json=short get-property net.hadess.SwitcherooControl /net/hadess/SwitcherooControl \
+			net.hadess.SwitcherooControl GPUs 2>/dev/null | jq -r '.data[] | "Device:",
+				"  Default: \(if .Default.data then "yes" else "no" end)",
+				(.Discrete // empty | "  Discrete: \(if .data then "yes" else "no" end)"),
+				"  Environment: \(.Environment.data as $e | [range(0; $e | length; 2) | "\($e[.])=\($e[. + 1])"] | join(" "))"' 2>/dev/null
+	elif switcherooInstalled; then
+		"${SWITCHEROOCTL:-switcherooctl}" list 2>/dev/null
+	fi
+}
+
 # Prints the command that installs switcheroo-control with the distribution's package manager.
 # Only distributions whose package name and flags are checked against their own documentation;
 # image-based systems (rpm-ostree, SteamOS, NixOS, MicroOS, Vanilla OS) get none

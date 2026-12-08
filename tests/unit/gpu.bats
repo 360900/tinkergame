@@ -1,11 +1,26 @@
 #!/usr/bin/env bash
-# Tests for the dGPU toggle (checkPrimerun / detectDgpu with a stubbed switcherooctl
+# Tests for the dGPU toggle (checkPrimerun / detectDgpu with a stubbed busctl or switcherooctl
 # and a fake /sys/class/drm tree), hiding it without a dGPU, and the MAKO launch wrapper.
 
 bats_require_minimum_version 1.5.0
 
 load helpers
 
+# switcheroo-control's GPUs D-Bus property, as busctl --json=short prints it
+NVIDIAJSON='{"type":"aa{sv}","data":[
+{"Name":{"type":"s","data":"Intel Corporation Alder Lake-P GT2 [Iris Xe Graphics]"},"Environment":{"type":"as","data":["DRI_PRIME","pci-0000_00_02_0"]},"Default":{"type":"b","data":true},"Discrete":{"type":"b","data":false}},
+{"Name":{"type":"s","data":"NVIDIA Corporation GA107M [GeForce RTX 3050 Mobile]"},"Environment":{"type":"as","data":["__GLX_VENDOR_LIBRARY_NAME","nvidia","__NV_PRIME_RENDER_OFFLOAD","1","__VK_LAYER_NV_optimus","NVIDIA_only"]},"Default":{"type":"b","data":false},"Discrete":{"type":"b","data":true}}]}'
+
+AMDJSON='{"type":"aa{sv}","data":[
+{"Name":{"type":"s","data":"Advanced Micro Devices, Inc. [AMD/ATI] Phoenix1"},"Environment":{"type":"as","data":["DRI_PRIME","pci-0000_c1_00_0","VK_LOADER_DRIVERS_SELECT","*radeon*"]},"Default":{"type":"b","data":true},"Discrete":{"type":"b","data":false}},
+{"Name":{"type":"s","data":"Advanced Micro Devices, Inc. [AMD/ATI] Navi 33 [Radeon RX 7700S]"},"Environment":{"type":"as","data":["DRI_PRIME","pci-0000_03_00_0","VK_LOADER_DRIVERS_SELECT","*radeon*"]},"Default":{"type":"b","data":false},"Discrete":{"type":"b","data":true}}]}'
+
+# the same property from cardwire, which adds the variables that let a program past its GPU blocking
+CARDWIREJSON='{"type":"aa{sv}","data":[
+{"Name":{"type":"s","data":"Advanced Micro Devices, Inc. [AMD/ATI] Phoenix1"},"Environment":{"type":"as","data":["CARDWIRE_ALLOW","0"]},"Default":{"type":"b","data":true},"Discrete":{"type":"b","data":false}},
+{"Name":{"type":"s","data":"NVIDIA Corporation AD107M [GeForce RTX 4060 Max-Q / Mobile]"},"Environment":{"type":"as","data":["CARDWIRE_FORCE_DGPU","1","__NV_PRIME_RENDER_OFFLOAD","1","__GLX_VENDOR_LIBRARY_NAME","nvidia","__VK_LAYER_NV_optimus","NVIDIA_only","VK_LOADER_DRIVERS_SELECT","*nvidia*,*nouveau*"]},"Default":{"type":"b","data":false},"Discrete":{"type":"b","data":true}}]}'
+
+# switcherooctl list, only run without busctl
 NVIDIALIST='Device: 0
   Name:        Intel Corporation Alder Lake-P GT2 [Iris Xe Graphics]
   Default:     yes
@@ -17,29 +32,23 @@ Device: 1
   Discrete:    yes
   Environment: __GLX_VENDOR_LIBRARY_NAME=nvidia __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only'
 
-AMDLIST='Device: 0
-  Name:        Advanced Micro Devices, Inc. [AMD/ATI] Phoenix1
-  Default:     yes
-  Discrete:    no
-  Environment: DRI_PRIME=pci-0000_c1_00_0 VK_LOADER_DRIVERS_SELECT=*radeon*
-Device: 1
-  Name:        Advanced Micro Devices, Inc. [AMD/ATI] Navi 33 [Radeon RX 7700S]
-  Default:     no
-  Discrete:    yes
-  Environment: DRI_PRIME=pci-0000_03_00_0 VK_LOADER_DRIVERS_SELECT=*radeon*'
-
 setup() {
 	tg_load
 	DRMSYSDIR="$BATS_TEST_TMPDIR/drm"
 	STLSHM="$BATS_TEST_TMPDIR/shm"
-	DGPUSTATE="$STLSHM/dgpu.txt"
 	mkdir -p "$DRMSYSDIR" "$STLSHM"
+	# busctl prints nothing when no service owns the name
+	BUSCTL="$BATS_TEST_TMPDIR/busctl"
+	GPUJSON="$BATS_TEST_TMPDIR/gpus.json"
+	BUSCALLS="$BATS_TEST_TMPDIR/buscalls"
+	printf '#!/bin/sh\necho "$*" >> "%s"\ncat "%s" 2>/dev/null\n' "$BUSCALLS" "$GPUJSON" > "$BUSCTL"
 	SWITCHEROOCTL="$BATS_TEST_TMPDIR/switcherooctl"
 	SWLIST="$BATS_TEST_TMPDIR/swlist"
 	SWCALLS="$BATS_TEST_TMPDIR/swcalls"
 	printf '#!/bin/sh\necho call >> "%s"\ncat "%s" 2>/dev/null\n' "$SWCALLS" "$SWLIST" > "$SWITCHEROOCTL"
-	chmod +x "$SWITCHEROOCTL"
-	unset __NV_PRIME_RENDER_OFFLOAD __VK_LAYER_NV_optimus __GLX_VENDOR_LIBRARY_NAME DRI_PRIME VK_LOADER_DRIVERS_SELECT
+	chmod +x "$BUSCTL" "$SWITCHEROOCTL"
+	CARDWIRE="cardwire-missing-test"
+	unset __NV_PRIME_RENDER_OFFLOAD __VK_LAYER_NV_optimus __GLX_VENDOR_LIBRARY_NAME DRI_PRIME VK_LOADER_DRIVERS_SELECT CARDWIRE_FORCE_DGPU
 	unset DGPUCARDS DGPUENV
 	USEPRIMERUN=1
 	SDRUNDIR="$BATS_TEST_TMPDIR/systemd"
@@ -53,23 +62,31 @@ addCards() {
 	done
 }
 
-swCalls() {
-	if [ -f "$SWCALLS" ]; then wc -l < "$SWCALLS"; else echo 0; fi
+# calls <log>: how often a stub ran
+calls() {
+	if [ -f "$1" ]; then wc -l < "$1"; else echo 0; fi
 }
 
-@test "NVIDIA dGPU gets the PRIME render offload variables from switcheroo-control" {
+# gpus <json> [jq filter]: the D-Bus GPU list busctl prints
+gpus() {
+	jq -c "${2:-.}" <<< "$1" > "$GPUJSON"
+}
+
+@test "NVIDIA dGPU gets the PRIME render offload variables from switcheroo-control's D-Bus GPU list" {
 	addCards 2
-	echo "$NVIDIALIST" > "$SWLIST"
+	gpus "$NVIDIAJSON"
 	checkPrimerun
 	[ "$__NV_PRIME_RENDER_OFFLOAD" = "1" ]
 	[ "$__VK_LAYER_NV_optimus" = "NVIDIA_only" ]
 	[ "$__GLX_VENDOR_LIBRARY_NAME" = "nvidia" ]
 	[ -z "${DRI_PRIME:-}" ]
+	[ "$(cat "$BUSCALLS")" = "--json=short get-property net.hadess.SwitcherooControl /net/hadess/SwitcherooControl net.hadess.SwitcherooControl GPUs" ]
+	[ "$(calls "$SWCALLS")" -eq 0 ]
 }
 
 @test "AMD dGPU gets DRI_PRIME and the Vulkan driver selection without glob expansion" {
 	addCards 2
-	echo "$AMDLIST" > "$SWLIST"
+	gpus "$AMDJSON"
 	# a file matching the glob must not replace the value
 	touch "$BATS_TEST_TMPDIR/xradeonx"
 	cd "$BATS_TEST_TMPDIR"
@@ -79,54 +96,87 @@ swCalls() {
 	[ -z "${__NV_PRIME_RENDER_OFFLOAD:-}" ]
 }
 
-@test "single GPU: no dGPU and switcheroo-control is not even asked" {
+@test "cardwire: the dGPU also gets the variable that lets the game past its GPU blocking" {
+	addCards 2
+	gpus "$CARDWIREJSON"
+	checkPrimerun
+	[ "$CARDWIRE_FORCE_DGPU" = "1" ]
+	[ "$__NV_PRIME_RENDER_OFFLOAD" = "1" ]
+	[ "$VK_LOADER_DRIVERS_SELECT" = "*nvidia*,*nouveau*" ]
+}
+
+@test "single GPU: no dGPU and the GPU list is not even read" {
 	addCards 1
-	echo "$NVIDIALIST" > "$SWLIST"
+	gpus "$NVIDIAJSON"
 	run ! haveDgpu
 	checkPrimerun
 	[ -z "${__NV_PRIME_RENDER_OFFLOAD:-}" ]
-	[ "$(swCalls)" -eq 0 ]
+	[ "$(calls "$BUSCALLS")" -eq 0 ]
 }
 
 @test "dGPU that already is the default GPU leaves nothing to switch to" {
 	addCards 2
-	sed 's/Default:     yes/Default:     XX/;s/Default:     no/Default:     yes/;s/Default:     XX/Default:     no/' <<< "$NVIDIALIST" > "$SWLIST"
+	gpus "$NVIDIAJSON" '.data[0].Default.data = false | .data[1].Default.data = true'
 	run ! haveDgpu
 }
 
 @test "two integrated GPUs are not treated as a dGPU" {
 	addCards 2
-	sed 's/Discrete:    yes/Discrete:    no/' <<< "$NVIDIALIST" > "$SWLIST"
+	gpus "$NVIDIAJSON" '.data[1].Discrete.data = false'
 	run ! haveDgpu
 }
 
 @test "switcheroo-control before 3.0 (no Discrete key) uses the non-default GPU" {
 	addCards 2
-	grep -v "Discrete:" <<< "$AMDLIST" > "$SWLIST"
+	gpus "$AMDJSON" 'del(.data[].Discrete)'
 	checkPrimerun
 	[ "$DRI_PRIME" = "pci-0000_03_00_0" ]
 }
 
-@test "missing switcherooctl: no dGPU, nothing cached" {
+@test "without busctl, switcherooctl lists the GPUs" {
 	addCards 2
-	SWITCHEROOCTL="switcherooctl-missing-test"
-	run ! haveDgpu
-	[ ! -f "$DGPUSTATE" ]
+	mkdir -p "$SDRUNDIR"
+	printf '#!/bin/sh\n[ "$1" = cat ]\n' > "$BATS_TEST_TMPDIR/stubbin/systemctl"
+	chmod +x "$BATS_TEST_TMPDIR/stubbin/systemctl"
+	BUSCTL="busctl-missing-test"
+	echo "$NVIDIALIST" > "$SWLIST"
+	checkPrimerun
+	[ "$__NV_PRIME_RENDER_OFFLOAD" = "1" ]
+	[ "$(calls "$SWCALLS")" -eq 1 ]
 }
 
-@test "switcheroo-control service not running: no dGPU, nothing cached" {
+@test "missing switcheroo-control: no dGPU, offered to install" {
 	addCards 2
-	run ! haveDgpu
-	[ "$(swCalls)" -eq 1 ]
-	[ ! -f "$DGPUSTATE" ]
+	SWITCHEROOCTL="switcherooctl-missing-test"
+	detectDgpu
+	[ -z "$DGPUENV" ]
+	[ "$DGPUNEED" = "install" ]
+}
+
+@test "switcheroo-control service not running: no dGPU, offered to enable" {
+	addCards 2
+	detectDgpu
+	[ -z "$DGPUENV" ]
+	[ "$DGPUNEED" = "enable" ]
+	[ "$(calls "$BUSCALLS")" -eq 1 ]
+}
+
+@test "cardwire service not running: no dGPU and no switcheroo-control offer" {
+	addCards 2
+	CARDWIRE="$BATS_TEST_TMPDIR/stubbin/cardwire"
+	printf '#!/bin/sh\nexit 0\n' > "$CARDWIRE"
+	chmod +x "$CARDWIRE"
+	SWITCHEROOCTL="switcherooctl-missing-test"
+	detectDgpu
+	[ -z "$DGPUENV" ]
+	[ -z "$DGPUNEED" ]
 }
 
 # two GPUs on systemd with switcheroo-control installed but off, and a pkexec that sets it up
 svc_setup() {
 	addCards 2
-	: > "$SWLIST"
 	mkdir -p "$SDRUNDIR"
-	export UNITFILE="$BATS_TEST_TMPDIR/unit" YADLOG="$BATS_TEST_TMPDIR/yad.log" PKLOG="$BATS_TEST_TMPDIR/pkexec.log" SWLIST NVIDIALIST
+	export UNITFILE="$BATS_TEST_TMPDIR/unit" YADLOG="$BATS_TEST_TMPDIR/yad.log" PKLOG="$BATS_TEST_TMPDIR/pkexec.log" GPUJSON NVIDIAJSON
 	touch "$UNITFILE"
 	ASKSWITCHEROO=1
 	STLDEFGLOBALCFG="$BATS_TEST_TMPDIR/global.conf"
@@ -138,7 +188,7 @@ svc_setup() {
 	# shellcheck disable=SC2016
 	printf '#!/bin/sh\n[ "$1" = cat ] && [ -f "$UNITFILE" ]\n' >"$BATS_TEST_TMPDIR/stubbin/systemctl"
 	# shellcheck disable=SC2016
-	printf '#!/bin/sh\necho "$*" >>"$PKLOG"\n[ "${STUB_PKRC:-0}" -eq 0 ] || exit "$STUB_PKRC"\ntouch "$UNITFILE"\nprintf "%%s\\n" "$NVIDIALIST" >"$SWLIST"\n' >"$BATS_TEST_TMPDIR/stubbin/pkexec"
+	printf '#!/bin/sh\necho "$*" >>"$PKLOG"\n[ "${STUB_PKRC:-0}" -eq 0 ] || exit "$STUB_PKRC"\ntouch "$UNITFILE"\nprintf "%%s\\n" "$NVIDIAJSON" >"$GPUJSON"\n' >"$BATS_TEST_TMPDIR/stubbin/pkexec"
 	chmod +x "$YAD" "$BATS_TEST_TMPDIR/stubbin/systemctl" "$BATS_TEST_TMPDIR/stubbin/pkexec"
 	StatusWindow() { local f="$2"; shift 3; "$f" "$@"; }
 	GUI_DGPUSVC="Found XXX GPUs." GUI_DGPUPKG="Install for XXX GPUs?" GUI_DGPUFAIL="Failed, see XXX."
@@ -235,19 +285,20 @@ yadCalls() {
 	[ ! -f "$PKLOG" ]
 }
 
-@test "a switcherooctl without the switcheroo-control unit is not run" {
+@test "without busctl, a switcherooctl without the switcheroo-control unit (Bazzite's notice) is not run" {
 	pkg_setup
+	BUSCTL="busctl-missing-test"
 	echo "$NVIDIALIST" > "$SWLIST"
 	run ! haveDgpu
-	[ "$(swCalls)" -eq 0 ]
+	[ "$(calls "$SWCALLS")" -eq 0 ]
 }
 
 @test "no question with the service running, one GPU, no systemd or no pkexec" {
 	svc_setup
-	echo "$NVIDIALIST" > "$SWLIST"
+	gpus "$NVIDIAJSON"
 	switcherooDialog
 
-	: > "$SWLIST"
+	: > "$GPUJSON"
 	rm -rf "${DRMSYSDIR:?}"/card1*
 	unset DGPUASKED DGPUCARDS
 	switcherooDialog
@@ -266,28 +317,31 @@ yadCalls() {
 	[ ! -f "$PKLOG" ]
 }
 
-@test "result is cached per boot and detected again when the GPU count changes" {
+@test "detected once per run, and again when the GPU count changes or on the next run" {
 	addCards 2
-	echo "$NVIDIALIST" > "$SWLIST"
+	gpus "$NVIDIAJSON"
 	haveDgpu
-	unset DGPUCARDS DGPUENV
 	haveDgpu
-	[ "$(swCalls)" -eq 1 ]
-	[ "$(head -n1 "$DGPUSTATE")" = "2" ]
+	[ "$(calls "$BUSCALLS")" -eq 1 ]
 
 	# eGPU unplugged
 	rm -rf "${DRMSYSDIR:?}"/card1*
-	unset DGPUCARDS DGPUENV
+	run ! haveDgpu
+
+	# cardwire switched to its integrated mode, which hides the dGPU from the list
+	addCards 2
+	gpus "$NVIDIAJSON" 'del(.data[1])'
+	unset DGPUCARDS
 	run ! haveDgpu
 }
 
 @test "disabled toggle sets nothing" {
 	USEPRIMERUN=0
 	addCards 2
-	echo "$NVIDIALIST" > "$SWLIST"
+	gpus "$NVIDIAJSON"
 	checkPrimerun
 	[ -z "${__NV_PRIME_RENDER_OFFLOAD:-}" ]
-	[ "$(swCalls)" -eq 0 ]
+	[ "$(calls "$BUSCALLS")" -eq 0 ]
 }
 
 @test "dGPU settings entry exists only with a dGPU and the cache follows hardware changes" {
@@ -309,7 +363,7 @@ EOF
 	run ! grep -q "USEPRIMERUN" "$STLSETENTRIES" "$STLRAWENTRIES"
 
 	addCards 2
-	echo "$NVIDIALIST" > "$SWLIST"
+	gpus "$NVIDIAJSON"
 	unset DGPUCARDS DGPUENV
 	listAllSettingsEntries
 	grep -qx "USEPRIMERUN" "$STLSETENTRIES"
