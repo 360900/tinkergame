@@ -148,6 +148,9 @@ EOF
 	SKIPINTDEPCHECK=0 ONSTEAMDECK=0 INFLATPAK=0 DEPSMISSING=0 USENOTIFIER=0
 	STLDEFGLOBALCFG="$BATS_TEST_TMPDIR/global.conf"
 	printf 'YAD=""\n' > "$STLDEFGLOBALCFG"
+	# only yad matters here, not the host's other tools
+	TGSRC_COMMON="$BATS_TEST_TMPDIR/common.sh"
+	printf '#STARTINTDEPS\nBASH="bash"\n#ENDINTDEPS\n' > "$TGSRC_COMMON"
 	printf '#!/bin/sh\nexit 0\n' > "$BATS_TEST_TMPDIR/stubbin/steam"
 	chmod +x "$BATS_TEST_TMPDIR/stubbin/steam"
 	YAD="$BATS_TEST_TMPDIR/fakeyad"
