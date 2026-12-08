@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck source=/dev/null
 # TinkerGame library module -- sourced by the "tinkergame" entry point and by install.sh. Do not execute directly.
 # Self-contained: install.sh sources it without the rest of lib/.
 
