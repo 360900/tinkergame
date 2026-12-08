@@ -1444,3 +1444,6 @@ GUI_DGPUSVC="找到 XXX 个 GPU，但 switcheroo-control 服务未开启。要�
 BUT_ENABLE="开启"
 BUT_NOTNOW="暂不"
 BUT_NEVER="不再询问"
+GUI_DGPUPKG="找到 XXX 个 GPU，但未安装 switcheroo-control。要安装它以便切换到独立显卡吗？"
+GUI_DGPUSETUP="正在设置 switcheroo-control"
+GUI_DGPUFAIL="设置 switcheroo-control 失败。详情见 XXX。"

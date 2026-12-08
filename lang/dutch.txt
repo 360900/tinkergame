@@ -1443,3 +1443,6 @@ GUI_DGPUSVC="XXX GPU's gevonden, maar de dienst switcheroo-control staat uit. In
 BUT_ENABLE="Inschakelen"
 BUT_NOTNOW="Niet nu"
 BUT_NEVER="Nooit"
+GUI_DGPUPKG="XXX GPU's gevonden, maar switcheroo-control is niet geïnstalleerd. Installeren om naar de toegewijde GPU te kunnen wisselen?"
+GUI_DGPUSETUP="switcheroo-control wordt ingesteld"
+GUI_DGPUFAIL="Instellen van switcheroo-control is mislukt. Details staan in XXX."

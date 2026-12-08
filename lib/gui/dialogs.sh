@@ -282,28 +282,50 @@ function tgUpdateDialog {
 		--text="$TXT" "${WINDECO[@]}" --button="$BUT_DONE":0 >/dev/null 2>&1 || :
 }
 
-# Once per run, offer to enable the switcheroo-control service when only it hides the dedicated GPU
-function dgpuServiceDialog {
-	local RC=0
+# Once per run, offer to install or enable switcheroo-control when only it hides the dedicated GPU
+function switcherooDialog {
+	local RC=0 CMD="systemctl enable --now switcheroo-control.service" TXT="$GUI_DGPUSVC" BUT="$BUT_ENABLE" PKG
 	[ -z "${DGPUASKED:-}" ] || return 0
 	DGPUASKED=1
-	if haveDgpu || [ "${DGPUSVCOFF:-0}" -ne 1 ] || [ -f "$DGPUNOASKFILE" ] || [ ! -d "${SDRUNDIR:-/run/systemd/system}" ] || ! command -v pkexec >/dev/null; then
+	if haveDgpu || [ -z "${DGPUNEED:-}" ] || [ -f "$DGPUNOASKFILE" ] || [ ! -d "${SDRUNDIR:-/run/systemd/system}" ] || ! command -v pkexec >/dev/null; then
 		return 0
+	fi
+	if [ "$DGPUNEED" = "install" ]; then
+		if ! PKG="$(switcherooInstallCmd)"; then
+			writelog "INFO" "${FUNCNAME[0]} - No known way to install switcheroo-control on this system"
+			return 0
+		fi
+		CMD="$PKG && $CMD" TXT="$GUI_DGPUPKG" BUT="$BUT_INSTALL"
 	fi
 
 	"$YAD" --window-icon="$STLICON" --title="${PROGNAME}-DedicatedGPU" --on-top --center --width=500 --borders=16 \
-		--text="$(strFix "$GUI_DGPUSVC" "$DGPUCARDS")" "${WINDECO[@]}" \
-		--button="$BUT_NEVER":2 --button="$BUT_NOTNOW":1 --button="$BUT_ENABLE":0 >/dev/null 2>&1 || RC=$?
+		--text="$(strFix "$TXT" "$DGPUCARDS")" "${WINDECO[@]}" \
+		--button="$BUT_NEVER":2 --button="$BUT_NOTNOW":1 --button="$BUT":0 >/dev/null 2>&1 || RC=$?
 	if [ "$RC" -eq 2 ]; then
 		writelog "INFO" "${FUNCNAME[0]} - Not asking again, remove '$DGPUNOASKFILE' to be asked again"
 		mkProjDir "${DGPUNOASKFILE%/*}"
 		touch "$DGPUNOASKFILE"
+		return 0
 	elif [ "$RC" -ne 0 ]; then
-		writelog "INFO" "${FUNCNAME[0]} - Not enabling the switcheroo-control service now"
-	elif pkexec systemctl enable --now switcheroo-control.service; then
-		writelog "INFO" "${FUNCNAME[0]} - Enabled the switcheroo-control service"
-		unset DGPUCARDS
-	else
-		writelog "WARN" "${FUNCNAME[0]} - Could not enable the switcheroo-control service"
+		writelog "INFO" "${FUNCNAME[0]} - Not setting up switcheroo-control now"
+		return 0
 	fi
+
+	SWSETUPLOG="$STLSHM/switcheroo-setup.log"
+	StatusWindow "$GUI_DGPUSETUP" switcherooSetup "DedicatedGPU" "$CMD" || RC=$?
+	if [ "$RC" -eq 0 ]; then
+		writelog "INFO" "${FUNCNAME[0]} - Ran '$CMD'"
+		unset DGPUCARDS
+	elif [ "$RC" -eq 126 ]; then
+		writelog "INFO" "${FUNCNAME[0]} - The password prompt was dismissed"
+	else
+		writelog "WARN" "${FUNCNAME[0]} - '$CMD' failed with exit code $RC, log in '$SWSETUPLOG'"
+		"$YAD" --window-icon="$STLICON" --title="${PROGNAME}-DedicatedGPU" --on-top --center --width=500 --borders=16 \
+			--text="$(strFix "$GUI_DGPUFAIL" "$SWSETUPLOG")" "${WINDECO[@]}" --button="$BUT_DONE":0 >/dev/null 2>&1 || :
+	fi
+}
+
+# Runs shell command $1 as root, logging to SWSETUPLOG
+function switcherooSetup {
+	pkexec sh -c "$1" &> "$SWSETUPLOG"
 }

@@ -688,7 +688,7 @@ function countDrmCards {
 # matching variables (DRI_PRIME for Mesa, the PRIME render offload variables for NVIDIA, the Vulkan driver selection).
 # Before switcheroo-control 3.0 there is no 'Discrete' key, so the first non-default GPU is used, as its 'launch' did.
 # The result is cached per boot and detected again when the number of GPUs changes (e.g. an eGPU).
-# DGPUSVCOFF is 1 when a stopped switcheroo-control service hides the dedicated GPU
+# DGPUNEED is 'install' or 'enable' when a missing or stopped switcheroo-control hides the dedicated GPU
 function detectDgpu {
 	local CARDS GPULIST
 
@@ -697,7 +697,7 @@ function detectDgpu {
 		return
 	fi
 
-	DGPUSVCOFF=0
+	DGPUNEED=""
 	if [ -f "$DGPUSTATE" ] && [ "$(head -n1 "$DGPUSTATE")" = "$CARDS" ]; then
 		DGPUENV="$(sed -n '2p' "$DGPUSTATE")"
 		DGPUCARDS="$CARDS"
@@ -707,8 +707,9 @@ function detectDgpu {
 	DGPUENV=""
 	if [ "$CARDS" -lt 2 ]; then
 		writelog "INFO" "${FUNCNAME[0]} - Only $CARDS GPU found - no dedicated GPU to switch to"
-	elif [ ! -x "$(command -v "$SWITCHEROOCTL")" ]; then
-		writelog "WARN" "${FUNCNAME[0]} - Found $CARDS GPUs, but '$SWITCHEROOCTL' (switcheroo-control) is not installed - can't detect the dedicated GPU"
+	elif ! switcherooInstalled; then
+		writelog "WARN" "${FUNCNAME[0]} - Found $CARDS GPUs, but switcheroo-control is not installed - can't detect the dedicated GPU"
+		DGPUNEED="install"
 		DGPUCARDS="$CARDS"
 		return
 	else
@@ -716,7 +717,7 @@ function detectDgpu {
 		if [ -z "$GPULIST" ]; then
 			# not cached: the service may just not be up yet
 			writelog "WARN" "${FUNCNAME[0]} - Found $CARDS GPUs, but '$SWITCHEROOCTL list' returned nothing - is the 'switcheroo-control' service running?"
-			DGPUSVCOFF=1
+			DGPUNEED="enable"
 			DGPUCARDS="$CARDS"
 			return
 		fi

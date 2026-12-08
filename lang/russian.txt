@@ -1443,3 +1443,6 @@ GUI_DGPUSVC="Найдено видеокарт: XXX, но служба switchero
 BUT_ENABLE="Включить"
 BUT_NOTNOW="Не сейчас"
 BUT_NEVER="Никогда"
+GUI_DGPUPKG="Найдено видеокарт: XXX, но switcheroo-control не установлен. Установить его, чтобы переключаться на дискретную видеокарту?"
+GUI_DGPUSETUP="Настройка switcheroo-control"
+GUI_DGPUFAIL="Не удалось настроить switcheroo-control. Подробности в XXX."

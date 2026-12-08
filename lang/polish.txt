@@ -1443,3 +1443,6 @@ GUI_DGPUSVC="Znaleziono XXX GPU, ale usługa switcheroo-control jest wyłączona
 BUT_ENABLE="Włącz"
 BUT_NOTNOW="Nie teraz"
 BUT_NEVER="Nigdy"
+GUI_DGPUPKG="Znaleziono XXX GPU, ale switcheroo-control nie jest zainstalowany. Zainstalować go, aby móc przełączyć się na dedykowane GPU?"
+GUI_DGPUSETUP="Konfigurowanie switcheroo-control"
+GUI_DGPUFAIL="Konfiguracja switcheroo-control nie powiodła się. Szczegóły są w XXX."

@@ -1443,3 +1443,6 @@ GUI_DGPUSVC="XXX GPU trouvés, mais le service switcheroo-control est désactiv�
 BUT_ENABLE="Activer"
 BUT_NOTNOW="Pas maintenant"
 BUT_NEVER="Jamais"
+GUI_DGPUPKG="XXX GPU trouvés, mais switcheroo-control n'est pas installé. L'installer pour pouvoir passer au GPU dédié ?"
+GUI_DGPUSETUP="Configuration de switcheroo-control"
+GUI_DGPUFAIL="La configuration de switcheroo-control a échoué. Les détails sont dans XXX."

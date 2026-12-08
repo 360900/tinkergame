@@ -42,6 +42,7 @@ setup() {
 	unset __NV_PRIME_RENDER_OFFLOAD __VK_LAYER_NV_optimus __GLX_VENDOR_LIBRARY_NAME DRI_PRIME VK_LOADER_DRIVERS_SELECT
 	unset DGPUCARDS DGPUENV
 	USEPRIMERUN=1
+	SDRUNDIR="$BATS_TEST_TMPDIR/systemd"
 }
 
 # addCards <count>: cardN dirs plus a connector, which must not count as a GPU
@@ -120,22 +121,38 @@ swCalls() {
 	[ ! -f "$DGPUSTATE" ]
 }
 
-# two GPUs, the switcheroo-control service off, and a pkexec that starts it
+# two GPUs on systemd with switcheroo-control installed but off, and a pkexec that sets it up
 svc_setup() {
 	addCards 2
 	: > "$SWLIST"
-	SDRUNDIR="$BATS_TEST_TMPDIR/systemd"
 	mkdir -p "$SDRUNDIR"
+	export UNITFILE="$BATS_TEST_TMPDIR/unit" YADLOG="$BATS_TEST_TMPDIR/yad.log" PKLOG="$BATS_TEST_TMPDIR/pkexec.log" SWLIST NVIDIALIST
+	touch "$UNITFILE"
 	DGPUNOASKFILE="$BATS_TEST_TMPDIR/cfg/dgpu-noask.txt"
+	STLSHM="$BATS_TEST_TMPDIR/shm"
 	YAD="$BATS_TEST_TMPDIR/stubbin/yaddgpu"
-	export YADLOG="$BATS_TEST_TMPDIR/yad.log" PKLOG="$BATS_TEST_TMPDIR/pkexec.log" SWLIST NVIDIALIST
 	# shellcheck disable=SC2016
 	printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"$YADLOG"\nexit "${STUB_RC:-0}"\n' >"$YAD"
 	# shellcheck disable=SC2016
-	printf '#!/bin/sh\necho "$*" >>"$PKLOG"\n[ "${STUB_PKRC:-0}" -eq 0 ] || exit "$STUB_PKRC"\nprintf "%%s\\n" "$NVIDIALIST" >"$SWLIST"\n' >"$BATS_TEST_TMPDIR/stubbin/pkexec"
-	chmod +x "$YAD" "$BATS_TEST_TMPDIR/stubbin/pkexec"
-	GUI_DGPUSVC="Found XXX GPUs." BUT_NEVER="Never" BUT_NOTNOW="Not now" BUT_ENABLE="Enable"
+	printf '#!/bin/sh\n[ "$1" = cat ] && [ -f "$UNITFILE" ]\n' >"$BATS_TEST_TMPDIR/stubbin/systemctl"
+	# shellcheck disable=SC2016
+	printf '#!/bin/sh\necho "$*" >>"$PKLOG"\n[ "${STUB_PKRC:-0}" -eq 0 ] || exit "$STUB_PKRC"\ntouch "$UNITFILE"\nprintf "%%s\\n" "$NVIDIALIST" >"$SWLIST"\n' >"$BATS_TEST_TMPDIR/stubbin/pkexec"
+	chmod +x "$YAD" "$BATS_TEST_TMPDIR/stubbin/systemctl" "$BATS_TEST_TMPDIR/stubbin/pkexec"
+	StatusWindow() { local f="$2"; shift 3; "$f" "$@"; }
+	GUI_DGPUSVC="Found XXX GPUs." GUI_DGPUPKG="Install for XXX GPUs?" GUI_DGPUFAIL="Failed, see XXX."
+	BUT_NEVER="Never" BUT_NOTNOW="Not now" BUT_ENABLE="Enable" BUT_INSTALL="Install" BUT_DONE="Done"
 	unset DGPUASKED
+}
+
+# switcheroo-control not installed on an Arch system: the unit is missing, like on Bazzite
+pkg_setup() {
+	svc_setup
+	rm "$UNITFILE"
+	OSRELEASE="$BATS_TEST_TMPDIR/os-release"
+	OSTREEBOOTED="$BATS_TEST_TMPDIR/ostree-booted"
+	echo 'ID=arch' > "$OSRELEASE"
+	printf '#!/bin/sh\nexit 0\n' >"$BATS_TEST_TMPDIR/stubbin/pacman"
+	chmod +x "$BATS_TEST_TMPDIR/stubbin/pacman"
 }
 
 yadCalls() {
@@ -144,21 +161,21 @@ yadCalls() {
 
 @test "service off: Enable starts it through pkexec and the switch shows right away" {
 	svc_setup
-	dgpuServiceDialog
+	switcherooDialog
 	grep -qF "Found 2 GPUs." "$YADLOG"
 	grep -qF -- "--button=Never:2 --button=Not now:1 --button=Enable:0" "$YADLOG"
-	[ "$(cat "$PKLOG")" = "systemctl enable --now switcheroo-control.service" ]
+	[ "$(cat "$PKLOG")" = "sh -c systemctl enable --now switcheroo-control.service" ]
 	haveDgpu
 }
 
 @test "service off: Not now asks again on the next run, but not twice in one" {
 	svc_setup
 	export STUB_RC=1
-	dgpuServiceDialog
-	dgpuServiceDialog
+	switcherooDialog
+	switcherooDialog
 	[ "$(yadCalls)" -eq 1 ]
 	unset DGPUASKED DGPUCARDS
-	dgpuServiceDialog
+	switcherooDialog
 	[ "$(yadCalls)" -eq 2 ]
 	[ ! -f "$PKLOG" ]
 	[ ! -f "$DGPUNOASKFILE" ]
@@ -167,41 +184,75 @@ yadCalls() {
 @test "service off: Never stops asking" {
 	svc_setup
 	export STUB_RC=2
-	dgpuServiceDialog
+	switcherooDialog
 	[ -f "$DGPUNOASKFILE" ]
 	unset DGPUASKED DGPUCARDS
-	dgpuServiceDialog
+	switcherooDialog
 	[ "$(yadCalls)" -eq 1 ]
 	[ ! -f "$PKLOG" ]
 }
 
-@test "service off: a cancelled password prompt keeps the switch hidden" {
+@test "service off: a dismissed password prompt keeps the switch hidden without an error" {
 	svc_setup
 	export STUB_PKRC=126
-	dgpuServiceDialog
+	switcherooDialog
 	[ -f "$PKLOG" ]
+	[ "$(yadCalls)" -eq 1 ]
 	run ! haveDgpu
 }
 
-@test "no service question with the service running, one GPU, no systemd or no pkexec" {
+@test "service off: a failed setup shows where its log is" {
+	svc_setup
+	export STUB_PKRC=1
+	switcherooDialog
+	[ "$(yadCalls)" -eq 2 ]
+	tail -n1 "$YADLOG" | grep -qF "Failed, see $STLSHM/switcheroo-setup.log."
+	run ! haveDgpu
+}
+
+@test "not installed: Install installs and enables it in one password prompt" {
+	pkg_setup
+	switcherooDialog
+	grep -qF "Install for 2 GPUs?" "$YADLOG"
+	grep -qF -- "--button=Install:0" "$YADLOG"
+	[ "$(cat "$PKLOG")" = "sh -c pacman -S --needed --noconfirm switcheroo-control && systemctl enable --now switcheroo-control.service" ]
+	haveDgpu
+}
+
+@test "not installed: no question where TinkerGame can't install it" {
+	pkg_setup
+	touch "$OSTREEBOOTED"
+	switcherooDialog
+	[ "$(yadCalls)" -eq 0 ]
+	[ ! -f "$PKLOG" ]
+}
+
+@test "a switcherooctl without the switcheroo-control unit is not run" {
+	pkg_setup
+	echo "$NVIDIALIST" > "$SWLIST"
+	run ! haveDgpu
+	[ "$(swCalls)" -eq 0 ]
+}
+
+@test "no question with the service running, one GPU, no systemd or no pkexec" {
 	svc_setup
 	echo "$NVIDIALIST" > "$SWLIST"
-	dgpuServiceDialog
+	switcherooDialog
 
 	: > "$SWLIST"
 	rm -rf "${DRMSYSDIR:?}"/card1*
 	unset DGPUASKED DGPUCARDS
-	dgpuServiceDialog
+	switcherooDialog
 
 	addCards 2
 	SDRUNDIR="$BATS_TEST_TMPDIR/no-systemd"
 	unset DGPUASKED DGPUCARDS
-	dgpuServiceDialog
+	switcherooDialog
 
 	# detection is cached in memory, so nothing but pkexec is looked up in PATH
 	SDRUNDIR="$BATS_TEST_TMPDIR/systemd"
 	unset DGPUASKED
-	PATH="$BATS_TEST_TMPDIR/nobin" dgpuServiceDialog
+	PATH="$BATS_TEST_TMPDIR/nobin" switcherooDialog
 
 	[ "$(yadCalls)" -eq 0 ]
 	[ ! -f "$PKLOG" ]

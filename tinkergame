@@ -48,6 +48,7 @@ TGCOMMANDSDEF="$TG_LIBDIR/../data/commands.def"
 # ---- module manifest (order matters) -------------------------------------
 source "$TG_LIBDIR/core/common.sh"
 source "$TG_LIBDIR/core/paths.sh"
+source "$TG_LIBDIR/core/switcheroo.sh"
 source "$TG_LIBDIR/steam/libraries.sh"
 source "$TG_LIBDIR/gui/geometry.sh"
 source "$TG_LIBDIR/launch/args.sh"

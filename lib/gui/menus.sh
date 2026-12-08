@@ -404,7 +404,7 @@ function MainMenu {
 		tgUpdateDialog "$MMTGUPDATE"
 	fi
 	checkTgUpdate &
-	dgpuServiceDialog
+	switcherooDialog
 
 	export CURWIKI="$PPW/Main-Menu"
 	TITLE="${PROGNAME}-MainMenu"
