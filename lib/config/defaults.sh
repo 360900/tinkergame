@@ -71,6 +71,7 @@ function setDefaultCfgValues {
 		if [ -z "$BROWSER" ]; then		BROWSER="$(command -v "firefox")"; fi
 		if [ -z "$USENOTIFIER" ]; then		USENOTIFIER="1"; fi
 		if [ -z "$CHECKTGUPDATE" ]; then		CHECKTGUPDATE="1"; fi
+		if [ -z "$ASKSWITCHEROO" ]; then		ASKSWITCHEROO="1"; fi
 		if [ -z "$MAKOAUTOUPDATE" ]; then		MAKOAUTOUPDATE="1"; fi
 		if [ -z "$NOTY" ]; then		NOTY="$(command -v "notify-send")"; fi
 		if [ -z "$NOTYARGS" ]; then		NOTYARGS="-i $STLICON -a $PROGNAME"; fi

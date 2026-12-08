@@ -128,7 +128,9 @@ svc_setup() {
 	mkdir -p "$SDRUNDIR"
 	export UNITFILE="$BATS_TEST_TMPDIR/unit" YADLOG="$BATS_TEST_TMPDIR/yad.log" PKLOG="$BATS_TEST_TMPDIR/pkexec.log" SWLIST NVIDIALIST
 	touch "$UNITFILE"
-	DGPUNOASKFILE="$BATS_TEST_TMPDIR/cfg/dgpu-noask.txt"
+	ASKSWITCHEROO=1
+	STLDEFGLOBALCFG="$BATS_TEST_TMPDIR/global.conf"
+	echo 'ASKSWITCHEROO="1"' > "$STLDEFGLOBALCFG"
 	STLSHM="$BATS_TEST_TMPDIR/shm"
 	YAD="$BATS_TEST_TMPDIR/stubbin/yaddgpu"
 	# shellcheck disable=SC2016
@@ -178,18 +180,24 @@ yadCalls() {
 	switcherooDialog
 	[ "$(yadCalls)" -eq 2 ]
 	[ ! -f "$PKLOG" ]
-	[ ! -f "$DGPUNOASKFILE" ]
+	grep -qx 'ASKSWITCHEROO="1"' "$STLDEFGLOBALCFG"
 }
 
-@test "service off: Never stops asking" {
+@test "service off: Never stops asking until the setting is turned back on" {
 	svc_setup
 	export STUB_RC=2
 	switcherooDialog
-	[ -f "$DGPUNOASKFILE" ]
+	[ "$ASKSWITCHEROO" = "0" ]
+	grep -qx 'ASKSWITCHEROO="0"' "$STLDEFGLOBALCFG"
 	unset DGPUASKED DGPUCARDS
 	switcherooDialog
 	[ "$(yadCalls)" -eq 1 ]
 	[ ! -f "$PKLOG" ]
+
+	ASKSWITCHEROO=1
+	unset DGPUASKED DGPUCARDS
+	switcherooDialog
+	[ "$(yadCalls)" -eq 2 ]
 }
 
 @test "service off: a dismissed password prompt keeps the switch hidden without an error" {

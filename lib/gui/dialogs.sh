@@ -287,7 +287,7 @@ function switcherooDialog {
 	local RC=0 CMD="systemctl enable --now switcheroo-control.service" TXT="$GUI_DGPUSVC" BUT="$BUT_ENABLE" PKG
 	[ -z "${DGPUASKED:-}" ] || return 0
 	DGPUASKED=1
-	if haveDgpu || [ -z "${DGPUNEED:-}" ] || [ -f "$DGPUNOASKFILE" ] || [ ! -d "${SDRUNDIR:-/run/systemd/system}" ] || ! command -v pkexec >/dev/null; then
+	if haveDgpu || [ -z "${DGPUNEED:-}" ] || [ "$ASKSWITCHEROO" != "1" ] || [ ! -d "${SDRUNDIR:-/run/systemd/system}" ] || ! command -v pkexec >/dev/null; then
 		return 0
 	fi
 	if [ "$DGPUNEED" = "install" ]; then
@@ -302,9 +302,9 @@ function switcherooDialog {
 		--text="$(strFix "$TXT" "$DGPUCARDS")" "${WINDECO[@]}" \
 		--button="$BUT_NEVER":2 --button="$BUT_NOTNOW":1 --button="$BUT":0 >/dev/null 2>&1 || RC=$?
 	if [ "$RC" -eq 2 ]; then
-		writelog "INFO" "${FUNCNAME[0]} - Not asking again, remove '$DGPUNOASKFILE' to be asked again"
-		mkProjDir "${DGPUNOASKFILE%/*}"
-		touch "$DGPUNOASKFILE"
+		writelog "INFO" "${FUNCNAME[0]} - Not asking again, turn 'ASKSWITCHEROO' back on in the global settings to be asked again"
+		updateConfigEntry "ASKSWITCHEROO" "0" "$STLDEFGLOBALCFG"
+		ASKSWITCHEROO=0
 		return 0
 	elif [ "$RC" -ne 0 ]; then
 		writelog "INFO" "${FUNCNAME[0]} - Not setting up switcheroo-control now"

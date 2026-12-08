@@ -16,7 +16,7 @@ setup() {
 @test "tgSchemaKeys: scope key counts match the schema" {
 	[ "$(tgSchemaKeys "url" | grep -c .)" -eq 36 ]
 	[ "$(tgSchemaKeys "gui" | grep -c .)" -eq 4 ]
-	[ "$(tgSchemaKeys "global" | grep -c .)" -eq 136 ]
+	[ "$(tgSchemaKeys "global" | grep -c .)" -eq 137 ]
 	[ "$(tgSchemaKeys "default_template" | grep -c .)" -eq 211 ]
 }
 
