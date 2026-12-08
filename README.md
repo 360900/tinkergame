@@ -93,7 +93,8 @@ AppImage needs FUSE 2: `libfuse2t64` on Debian 13 and Ubuntu 24.04 or newer,
 
 On PCs with more than one GPU, the installer and TinkerGame offer to install
 switcheroo-control and enable its service when needed. To enable the service
-yourself: `sudo systemctl enable --now switcheroo-control`.
+yourself: `sudo systemctl enable --now switcheroo-control`. cardwire, which
+replaces switcheroo-control on Bazzite, works too.
 
 Some features need extra tools, such as `xdotool` for X11 window automation
 or `bsdtar` for Mod Organizer 2. See the
