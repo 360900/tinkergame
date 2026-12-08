@@ -430,7 +430,7 @@ function updateConfigEntry {
 						writelog "INFO" "${FUNCNAME[0]} - Option '$CFGCAT' is updated with the new value '$CFGVALUE' in config '${CFGFILE##*/}'"
 						sed -i "/^${CFGCAT}=/c$CFGCAT=\"$ESCAPED_CFGVALUE\"" "$CFGFILE"
 					fi
-					rm "$FUPDATE" 2>/dev/null
+					rm -f "$FUPDATE"
 				fi
 			fi
 		fi
