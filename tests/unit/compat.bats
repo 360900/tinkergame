@@ -93,3 +93,16 @@ managed_copy() {
 	[ -f "$STEAMCOMPATOOLS/TinkerGame/VERSION.txt" ]
 	[[ "$output" == *"installed by ProtonUp-Qt"* ]]
 }
+
+# prints SYSTEMSTLCFGDIR after setLocalInstall runs as $TG_ROOT/tinkergame with system data in $1 and lib/ in $2
+local_install_dir() {
+	bash -c 'TINKERGAME_NO_MAIN=1 source "$0"; LOGLEVEL=0 ONSTEAMDECK=0 INFLATPAK=0 SYSTEMSTLCFGDIR="$1" STLDEFGLOBALCFG=/nonexistent
+		[ -z "$2" ] || TG_LIBDIR="$2"; setLocalInstall; echo "$SYSTEMSTLCFGDIR"' "$TG_ROOT/tinkergame" "$@" | tail -n1
+}
+
+@test "setLocalInstall: a copy with lib/ next to it uses its own data even with a system install" {
+	[ "$(local_install_dir "$BATS_TEST_TMPDIR")" = "$(realpath "$TG_ROOT")" ]
+	mkdir -p "$BATS_TEST_TMPDIR/share/lib"
+	[ "$(local_install_dir "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR/share/lib")" = "$BATS_TEST_TMPDIR" ]
+	[ "$(local_install_dir "$BATS_TEST_TMPDIR/none" "$BATS_TEST_TMPDIR/share/lib")" = "$(realpath "$TG_ROOT")" ]
+}

@@ -46,10 +46,10 @@ function setGDKBackend {
 function setLocalInstall {
 	SCRIPTDIR="$( realpath "$0" )"
 	SCRIPTDIR="${SCRIPTDIR%/*}"
-	# If not on Steam Deck or Flatpak, and we don't have a system config directory, assume we have a non-root local install and set/update config folder structure to match
-	if [ "$ONSTEAMDECK" -eq 0 ] && [ ! -d "$SYSTEMSTLCFGDIR" ] && [ "$INFLATPAK" -eq 0 ]; then  # Check if "$SYSTEMSTLCFGDIR" doesn't exist because the user could be running the script for testing but have a global install
+	# A copy with lib/ next to it (checkout, ProtonPlus, ProtonUp-Qt) uses its own data even when a system install exists,
+	# as does a script without the system data dir
+	if [ "$ONSTEAMDECK" -eq 0 ] && [ "$INFLATPAK" -eq 0 ] && { [ "$TG_LIBDIR" -ef "$SCRIPTDIR/lib" ] || [ ! -d "$SYSTEMSTLCFGDIR" ]; }; then
 		writelog "INFO" "${FUNCNAME[0]} - Looks like we have a non-root local install here - Updating paths..."
-		# If no "$SYSTEMSTLCFGDIR" directory, assume it was looking in `/usr/something` for configs (where they would be on a root install) - but since that folder doesn't exist, set it to the scriptdir
 		SYSTEMSTLCFGDIR="$SCRIPTDIR"
 	else
 		writelog "INFO" "${FUNCNAME[0]} - Looks like we don't have a local non-root install"
