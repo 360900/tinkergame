@@ -85,6 +85,10 @@ function tgClampWinXY {
 }
 
 function prepareGUI {
+	YADX11WRAPPER="$STLSHM/yad-x11"
+	# a wrapper path that leaked into the config would make the wrapper exec itself
+	[ "$YAD" != "$YADX11WRAPPER" ] || YAD="${YADBIN:-$(command -v yad)}"
+
 	# Yad 15.0 dropped '--image-on-top' and '--decorated'. Yad refuses to start at
 	# all when it is handed an option it does not know, exiting with
 	# "Unable to parse command line: Unknown option ...", so passing these
@@ -240,7 +244,6 @@ function prepareGUI {
 	# scaling-factor, an xsettings daemon, kwin's Xwayland scale) otherwise
 	# multiply every requested geometry and silently change between sessions.
 	# The wrapper only affects yad - the game itself keeps the session backend.
-	YADX11WRAPPER="$STLSHM/yad-x11"
 
 	# Never wrap a yad that cannot run. The wrapper would exec an empty command,
 	# and because it is itself an existing, executable file, $YAD then looks
@@ -260,6 +263,7 @@ function prepareGUI {
 		} > "$YADX11TMP"
 		chmod +x "$YADX11TMP"
 		mv -f "$YADX11TMP" "$YADX11WRAPPER"
+		YADBIN="$YAD"
 		YAD="$YADX11WRAPPER"
 		writelog "INFO" "${FUNCNAME[0]} - Using X11-backed yad wrapper '$YAD'"
 	else

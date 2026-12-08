@@ -121,3 +121,40 @@ EOF
 		return 1
 	fi
 }
+
+@test "loadCfg: reloading the global config keeps the wrapper" {
+	YAD="$BATS_TEST_TMPDIR/fakeyad"
+	printf '#!/bin/sh\necho "fake yad $*"\n' > "$YAD"
+	chmod +x "$YAD"
+	prepareGUI
+
+	printf 'YAD="%s"\n' "$BATS_TEST_TMPDIR/fakeyad" > "$BATS_TEST_TMPDIR/global.conf"
+	loadCfg "$BATS_TEST_TMPDIR/global.conf" X
+	[ "$YAD" = "$STLSHM/yad-x11" ]
+	run "$YAD" --version
+	[ "$output" = "fake yad --version" ]
+}
+
+@test "prepareGUI: a wrapper path from the config is not wrapped again" {
+	YAD="$STLSHM/yad-x11"
+	prepareGUI
+	[ "$YAD" = "$STLSHM/yad-x11" ]
+	[ "$YADBIN" = "$BATS_TEST_TMPDIR/stubbin/yad" ]
+	grep -qF "$BATS_TEST_TMPDIR/stubbin/yad" "$STLSHM/yad-x11"
+}
+
+@test "checkIntDeps: a config without yad gets the real yad, not the wrapper" {
+	source "$TG_ROOT/lang/english.txt"
+	SKIPINTDEPCHECK=0 ONSTEAMDECK=0 INFLATPAK=0 DEPSMISSING=0 USENOTIFIER=0
+	STLDEFGLOBALCFG="$BATS_TEST_TMPDIR/global.conf"
+	printf 'YAD=""\n' > "$STLDEFGLOBALCFG"
+	printf '#!/bin/sh\nexit 0\n' > "$BATS_TEST_TMPDIR/stubbin/steam"
+	chmod +x "$BATS_TEST_TMPDIR/stubbin/steam"
+	YAD="$BATS_TEST_TMPDIR/fakeyad"
+	printf '#!/bin/sh\necho "15.0 (GTK+ 3.24.52)"\n' > "$YAD"
+	chmod +x "$YAD"
+	prepareGUI
+
+	checkIntDeps
+	grep -qx "YAD=\"$BATS_TEST_TMPDIR/fakeyad\"" "$STLDEFGLOBALCFG"
+}

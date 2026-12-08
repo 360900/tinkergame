@@ -110,7 +110,7 @@ function checkIntDeps {
 					writelog "INFO" "${FUNCNAME[0]} - Internal Yad variable is '$YAD' but Yad is not defined in the Global Config, updating with Yad variable value..."
 
 					touch "$FUPDATE"
-					updateConfigEntry "YAD" "$YAD" "$STLDEFGLOBALCFG"
+					updateConfigEntry "YAD" "${YADBIN:-$YAD}" "$STLDEFGLOBALCFG"
 				else
 					writelog "INFO" "${FUNCNAME[0]} - Yad is set correctly in the Global Config, nothing to do."
 				fi

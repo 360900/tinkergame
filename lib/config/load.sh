@@ -26,6 +26,8 @@ function loadCfg {
 				export "${EXPORTLINE?}"
 			fi
 		done <<< "$(grep -v "^#\|^$" "$CFGFILE")"
+		# keep the X11 yad wrapper (see prepareGUI) that the global config's YAD replaced
+		[ -z "${YADBIN:-}" ] || YAD="$YADX11WRAPPER"
 
 		# config migration #XXXXXXXXXXXXXX
 		migrateCfgOption "$CFGFILE"
