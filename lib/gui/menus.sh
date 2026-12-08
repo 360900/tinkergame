@@ -428,6 +428,7 @@ function MainMenu {
 		tgUpdateDialog "$MMTGUPDATE"
 	fi
 	checkTgUpdate &
+	dgpuServiceDialog
 
 	# Last played date/time
 	if [ -n "$LAPL" ]; then

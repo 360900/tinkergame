@@ -44,6 +44,7 @@ STLREGDIR="$STLCFGDIR/regs"
 STLDLDIR="$STLCFGDIR/downloads"
 TGLATESTFILE="$STLDLDIR/tinkergame-latest.txt"
 TGSKIPFILE="$STLDLDIR/tinkergame-skip.txt"
+DGPUNOASKFILE="$STLCFGDIR/dgpu-noask.txt"
 MAKODIR="$STLCFGDIR/mako"																	# per-game MAKO profiles
 MAKODLDIR="$STLDLDIR/mako"
 MAKOLATESTFILE="$MAKODLDIR/latest.txt"

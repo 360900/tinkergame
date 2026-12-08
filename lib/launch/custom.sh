@@ -687,7 +687,8 @@ function countDrmCards {
 # switcheroo-control decides which GPU is discrete per driver (amdgpu, nouveau, nvidia, i915, xe) and provides the
 # matching variables (DRI_PRIME for Mesa, the PRIME render offload variables for NVIDIA, the Vulkan driver selection).
 # Before switcheroo-control 3.0 there is no 'Discrete' key, so the first non-default GPU is used, as its 'launch' did.
-# The result is cached per boot and detected again when the number of GPUs changes (e.g. an eGPU)
+# The result is cached per boot and detected again when the number of GPUs changes (e.g. an eGPU).
+# DGPUSVCOFF is 1 when a stopped switcheroo-control service hides the dedicated GPU
 function detectDgpu {
 	local CARDS GPULIST
 
@@ -696,6 +697,7 @@ function detectDgpu {
 		return
 	fi
 
+	DGPUSVCOFF=0
 	if [ -f "$DGPUSTATE" ] && [ "$(head -n1 "$DGPUSTATE")" = "$CARDS" ]; then
 		DGPUENV="$(sed -n '2p' "$DGPUSTATE")"
 		DGPUCARDS="$CARDS"
@@ -714,6 +716,7 @@ function detectDgpu {
 		if [ -z "$GPULIST" ]; then
 			# not cached: the service may just not be up yet
 			writelog "WARN" "${FUNCNAME[0]} - Found $CARDS GPUs, but '$SWITCHEROOCTL list' returned nothing - is the 'switcheroo-control' service running?"
+			DGPUSVCOFF=1
 			DGPUCARDS="$CARDS"
 			return
 		fi

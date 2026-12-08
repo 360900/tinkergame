@@ -120,6 +120,93 @@ swCalls() {
 	[ ! -f "$DGPUSTATE" ]
 }
 
+# two GPUs, the switcheroo-control service off, and a pkexec that starts it
+svc_setup() {
+	addCards 2
+	: > "$SWLIST"
+	SDRUNDIR="$BATS_TEST_TMPDIR/systemd"
+	mkdir -p "$SDRUNDIR"
+	DGPUNOASKFILE="$BATS_TEST_TMPDIR/cfg/dgpu-noask.txt"
+	YAD="$BATS_TEST_TMPDIR/stubbin/yaddgpu"
+	export YADLOG="$BATS_TEST_TMPDIR/yad.log" PKLOG="$BATS_TEST_TMPDIR/pkexec.log" SWLIST NVIDIALIST
+	# shellcheck disable=SC2016
+	printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"$YADLOG"\nexit "${STUB_RC:-0}"\n' >"$YAD"
+	# shellcheck disable=SC2016
+	printf '#!/bin/sh\necho "$*" >>"$PKLOG"\n[ "${STUB_PKRC:-0}" -eq 0 ] || exit "$STUB_PKRC"\nprintf "%%s\\n" "$NVIDIALIST" >"$SWLIST"\n' >"$BATS_TEST_TMPDIR/stubbin/pkexec"
+	chmod +x "$YAD" "$BATS_TEST_TMPDIR/stubbin/pkexec"
+	GUI_DGPUSVC="Found XXX GPUs." BUT_NEVER="Never" BUT_NOTNOW="Not now" BUT_ENABLE="Enable"
+	unset DGPUASKED
+}
+
+yadCalls() {
+	if [ -f "$YADLOG" ]; then wc -l < "$YADLOG"; else echo 0; fi
+}
+
+@test "service off: Enable starts it through pkexec and the switch shows right away" {
+	svc_setup
+	dgpuServiceDialog
+	grep -qF "Found 2 GPUs." "$YADLOG"
+	grep -qF -- "--button=Never:2 --button=Not now:1 --button=Enable:0" "$YADLOG"
+	[ "$(cat "$PKLOG")" = "systemctl enable --now switcheroo-control.service" ]
+	haveDgpu
+}
+
+@test "service off: Not now asks again on the next run, but not twice in one" {
+	svc_setup
+	export STUB_RC=1
+	dgpuServiceDialog
+	dgpuServiceDialog
+	[ "$(yadCalls)" -eq 1 ]
+	unset DGPUASKED DGPUCARDS
+	dgpuServiceDialog
+	[ "$(yadCalls)" -eq 2 ]
+	[ ! -f "$PKLOG" ]
+	[ ! -f "$DGPUNOASKFILE" ]
+}
+
+@test "service off: Never stops asking" {
+	svc_setup
+	export STUB_RC=2
+	dgpuServiceDialog
+	[ -f "$DGPUNOASKFILE" ]
+	unset DGPUASKED DGPUCARDS
+	dgpuServiceDialog
+	[ "$(yadCalls)" -eq 1 ]
+	[ ! -f "$PKLOG" ]
+}
+
+@test "service off: a cancelled password prompt keeps the switch hidden" {
+	svc_setup
+	export STUB_PKRC=126
+	dgpuServiceDialog
+	[ -f "$PKLOG" ]
+	run ! haveDgpu
+}
+
+@test "no service question with the service running, one GPU, no systemd or no pkexec" {
+	svc_setup
+	echo "$NVIDIALIST" > "$SWLIST"
+	dgpuServiceDialog
+
+	: > "$SWLIST"
+	rm -rf "${DRMSYSDIR:?}"/card1*
+	unset DGPUASKED DGPUCARDS
+	dgpuServiceDialog
+
+	addCards 2
+	SDRUNDIR="$BATS_TEST_TMPDIR/no-systemd"
+	unset DGPUASKED DGPUCARDS
+	dgpuServiceDialog
+
+	# detection is cached in memory, so nothing but pkexec is looked up in PATH
+	SDRUNDIR="$BATS_TEST_TMPDIR/systemd"
+	unset DGPUASKED
+	PATH="$BATS_TEST_TMPDIR/nobin" dgpuServiceDialog
+
+	[ "$(yadCalls)" -eq 0 ]
+	[ ! -f "$PKLOG" ]
+}
+
 @test "result is cached per boot and detected again when the GPU count changes" {
 	addCards 2
 	echo "$NVIDIALIST" > "$SWLIST"

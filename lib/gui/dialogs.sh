@@ -281,3 +281,29 @@ function tgUpdateDialog {
 	"$YAD" --window-icon="$STLICON" --title="$TITLE" --on-top --center --width=500 --borders=16 \
 		--text="$TXT" "${WINDECO[@]}" --button="$BUT_DONE":0 >/dev/null 2>&1 || :
 }
+
+# Once per run, offer to enable the switcheroo-control service when only it hides the dedicated GPU
+function dgpuServiceDialog {
+	local RC=0
+	[ -z "${DGPUASKED:-}" ] || return 0
+	DGPUASKED=1
+	if haveDgpu || [ "${DGPUSVCOFF:-0}" -ne 1 ] || [ -f "$DGPUNOASKFILE" ] || [ ! -d "${SDRUNDIR:-/run/systemd/system}" ] || ! command -v pkexec >/dev/null; then
+		return 0
+	fi
+
+	"$YAD" --window-icon="$STLICON" --title="${PROGNAME}-DedicatedGPU" --on-top --center --width=500 --borders=16 \
+		--text="$(strFix "$GUI_DGPUSVC" "$DGPUCARDS")" "${WINDECO[@]}" \
+		--button="$BUT_NEVER":2 --button="$BUT_NOTNOW":1 --button="$BUT_ENABLE":0 >/dev/null 2>&1 || RC=$?
+	if [ "$RC" -eq 2 ]; then
+		writelog "INFO" "${FUNCNAME[0]} - Not asking again, remove '$DGPUNOASKFILE' to be asked again"
+		mkProjDir "${DGPUNOASKFILE%/*}"
+		touch "$DGPUNOASKFILE"
+	elif [ "$RC" -ne 0 ]; then
+		writelog "INFO" "${FUNCNAME[0]} - Not enabling the switcheroo-control service now"
+	elif pkexec systemctl enable --now switcheroo-control.service; then
+		writelog "INFO" "${FUNCNAME[0]} - Enabled the switcheroo-control service"
+		unset DGPUCARDS
+	else
+		writelog "WARN" "${FUNCNAME[0]} - Could not enable the switcheroo-control service"
+	fi
+}
