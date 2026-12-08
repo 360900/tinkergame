@@ -257,6 +257,9 @@ function tgUpdateDialog {
 		CMD="${CMD//>/\&gt;}"
 		TXT+="$GUI_TGUPDATECMD\n<tt><small>${CMD//$'\n'/\\n}</small></tt>"
 		BUTS+=(--button="$BUT_TGUPDATE":0)
+	elif [ -n "$TGUPMGR" ]; then
+		TXT+="$(strFix "$GUI_TGUPDATEMGR" "$TGUPMGR")"
+		tgMgrCmd "$TGUPMGR" && BUTS+=(--button="$(strFix "$BUT_TGOPENMGR" "$TGUPMGR")":0)
 	else
 		TXT+="$GUI_TGUPDATENOAUTO"
 	fi
@@ -267,6 +270,11 @@ function tgUpdateDialog {
 		writelog "INFO" "${FUNCNAME[0]} - Skipping $TAG"
 		mkProjDir "${TGSKIPFILE%/*}"
 		echo "$TAG" > "$TGSKIPFILE"
+		return 0
+	elif [ "$RC" -eq 0 ] && [ -n "$TGUPMGR" ] && [ "${#TGMGRCMD[@]}" -gt 0 ]; then
+		writelog "INFO" "${FUNCNAME[0]} - Opening $TGUPMGR to update to $TAG"
+		LD_LIBRARY_PATH="" "${TGMGRCMD[@]}" >/dev/null 2>&1 &
+		disown 2>/dev/null
 		return 0
 	elif [ "$RC" -ne 0 ] || [ -z "$TGUPMETHOD" ]; then
 		writelog "INFO" "${FUNCNAME[0]} - Not updating to $TAG now"

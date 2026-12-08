@@ -154,6 +154,19 @@ fake_release() {
 	fi
 }
 
+@test "tgInstallMethod: leaves a copy installed by ProtonPlus or ProtonUp-Qt to that app" {
+	local dir="$BATS_TEST_TMPDIR/compat/TinkerGame"
+	mkdir -p "$dir/lib" "$dir/.git"
+	TG_LIBDIR="$dir/lib"
+	touch "$dir/VERSION.txt"
+	run ! tgInstallMethod
+	tgInstallMethod || :
+	[ "$TGUPMGR" = "ProtonUp-Qt" ] && [ -z "$TGUPMETHOD" ]
+	touch "$dir/.protonplus"
+	tgInstallMethod || :
+	[ "$TGUPMGR" = "ProtonPlus" ] && [ -z "$TGUPMETHOD" ]
+}
+
 @test "tgUpdateCmd: shows the commands with the home directory shortened" {
 	TGUPMETHOD="user" TGUPDIR="$HOME/.local"
 	[ "$(tgUpdateCmd v0.2.0-beta.3)" = "wget https://github.com/360900/tinkergame/archive/refs/tags/v0.2.0-beta.3.tar.gz
@@ -234,6 +247,7 @@ popup_setup() {
 	StatusWindow() { local f="$2"; shift 3; "$f" "$@"; }
 	tgSelfUpdate() { echo "$1" >"$BATS_TEST_TMPDIR/updated"; TGUPDLOG="/log"; return "${STUB_UPRC:-0}"; }
 	GUI_TGUPDATE="XXX YYY is out." GUI_TGUPDATECMD="Runs:" GUI_TGUPDATENOAUTO="Do it yourself."
+	GUI_TGUPDATEMGR="Update in XXX." BUT_TGOPENMGR="Open XXX"
 	BUT_LATER="Later" BUT_TGUPDATE="Update" BUT_DONE="Done" BUT_TGSKIP="Skip"
 	GUI_TGUPDATED="XXX YYY is installed." GUI_TGUPDATEFAIL="Failed, see XXX."
 }
@@ -293,4 +307,47 @@ popup_setup() {
 	checkTgUpdate
 	[ "$NOTIFIED" = "TinkerGame v0.2.0-beta.4 is out" ]
 	[ "$(getTgUpdate)" = "v0.2.0-beta.4" ]
+}
+
+# a PATH with the stubs and the basic tools only, so the real ProtonPlus or ProtonUp-Qt can't be found
+no_apps_path() {
+	local sys="$BATS_TEST_TMPDIR/sysbin" t
+	mkdir -p "$sys"
+	for t in sh date tee grep mkdir touch cat chmod sleep rm; do
+		ln -sf "$(command -v "$t")" "$sys/$t"
+	done
+	PATH="$BATS_TEST_TMPDIR/stubbin:$sys"
+}
+
+@test "tgUpdateDialog: a copy installed by ProtonPlus opens ProtonPlus instead of updating" {
+	popup_setup
+	no_apps_path
+	local dir="$BATS_TEST_TMPDIR/compat/TinkerGame"
+	mkdir -p "$dir/lib"
+	touch "$dir/.protonplus"
+	TG_LIBDIR="$dir/lib"
+	tgUpdateDialog v0.2.0-beta.3
+	grep -qF "Update in ProtonPlus." "$YADLOG"
+	[ "$(grep -cF -- "--button=Open" "$YADLOG")" -eq 0 ]
+	[ ! -f "$BATS_TEST_TMPDIR/updated" ]
+
+	: >"$YADLOG"
+	export OPENED="$BATS_TEST_TMPDIR/opened"
+	printf '#!/bin/sh\ntouch "$OPENED"\n' >"$BATS_TEST_TMPDIR/stubbin/protonplus"
+	chmod +x "$BATS_TEST_TMPDIR/stubbin/protonplus"
+	tgUpdateDialog v0.2.0-beta.3
+	grep -qF -- "--button=Open ProtonPlus:0" "$YADLOG"
+	for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$OPENED" ] && break; sleep 0.2; done
+	[ -f "$OPENED" ]
+	[ ! -f "$BATS_TEST_TMPDIR/updated" ]
+	[ "$(grep -c . "$YADLOG")" -eq 1 ]
+}
+
+@test "tgMgrCmd: falls back to the Flatpak" {
+	no_apps_path
+	printf '#!/bin/sh\n[ "$1 $2" = "info net.davidotek.pupgui2" ]\n' >"$BATS_TEST_TMPDIR/stubbin/flatpak"
+	chmod +x "$BATS_TEST_TMPDIR/stubbin/flatpak"
+	tgMgrCmd ProtonUp-Qt
+	[ "${TGMGRCMD[*]}" = "flatpak run net.davidotek.pupgui2" ]
+	run ! tgMgrCmd ProtonPlus
 }

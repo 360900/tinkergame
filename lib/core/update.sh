@@ -122,12 +122,43 @@ function checkTgUpdate {
 	fi
 }
 
+# Prints the app that installed the TinkerGame copy in $1, if one did.
+function tgManagedBy {
+	if [ -f "$1/.protonplus" ]; then
+		echo "ProtonPlus"
+	elif [ -f "$1/VERSION.txt" ]; then
+		echo "ProtonUp-Qt"
+	else
+		return 1
+	fi
+}
+
+# Sets TGMGRCMD to the command that opens app $1, if it is installed.
+function tgMgrCmd {
+	local BIN ID
+	case "$1" in
+		ProtonPlus) BIN="protonplus" ID="com.vysp3r.ProtonPlus" ;;
+		ProtonUp-Qt) BIN="protonup-qt" ID="net.davidotek.pupgui2" ;;
+		*) return 1 ;;
+	esac
+	TGMGRCMD=()
+	if command -v "$BIN" >/dev/null; then
+		TGMGRCMD=("$BIN")
+	elif command -v flatpak >/dev/null && LD_LIBRARY_PATH="" flatpak info "$ID" &>/dev/null; then
+		TGMGRCMD=(flatpak run "$ID")
+	fi
+	[ "${#TGMGRCMD[@]}" -gt 0 ]
+}
+
 # Sets TGUPMETHOD to how this copy was installed (git, pacman, user or root)
-# and TGUPDIR to its checkout or prefix. Fails when TinkerGame can't update it.
+# and TGUPDIR to its checkout or prefix, or TGUPMGR to the app that installed
+# it. Fails when TinkerGame can't update it.
 function tgInstallMethod {
 	TGUPMETHOD=""
 	TGUPDIR="${TG_LIBDIR%/lib}"
-	if [ -d "$TGUPDIR/.git" ]; then
+	if TGUPMGR="$(tgManagedBy "$TGUPDIR")"; then
+		: # updating is up to that app
+	elif [ -d "$TGUPDIR/.git" ]; then
 		TGUPMETHOD="git"
 	elif command -v pacman >/dev/null && pacman -Qqo "$TG_ENTRYPOINT" &>/dev/null; then
 		command -v makepkg >/dev/null && command -v pkexec >/dev/null && TGUPMETHOD="pacman"
@@ -141,7 +172,7 @@ function tgInstallMethod {
 			TGUPMETHOD="root"
 		fi
 	fi
-	writelog "INFO" "${FUNCNAME[0]} - Install method '${TGUPMETHOD:-none}' in '$TGUPDIR'"
+	writelog "INFO" "${FUNCNAME[0]} - Install method '${TGUPMETHOD:-${TGUPMGR:-none}}' in '$TGUPDIR'"
 	[ -n "$TGUPMETHOD" ]
 }
 
