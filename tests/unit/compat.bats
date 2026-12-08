@@ -94,6 +94,13 @@ managed_copy() {
 	[[ "$output" == *"installed by ProtonUp-Qt"* ]]
 }
 
+@test "keeps the lines ProtonPlus reads and patches" {
+	grep -qF 'SYSTEMSTLCFGDIR="$PREFIX/share/${PROGNAME,,}"' "$TG_ROOT/lib/core/paths.sh"
+	# it finds the modules to check from these lines
+	grep -q '^source "\$TG_LIBDIR/' "$TG_SCRIPT"
+	[ -z "$(grep '^[[:space:]]*source "\$TG_LIBDIR/' "$TG_SCRIPT" | grep -v '^[[:space:]]*source "\$TG_LIBDIR/[^"]*"[[:space:]]*$')" ]
+}
+
 # prints SYSTEMSTLCFGDIR after setLocalInstall runs as $TG_ROOT/tinkergame with system data in $1 and lib/ in $2
 local_install_dir() {
 	bash -c 'TINKERGAME_NO_MAIN=1 source "$0"; LOGLEVEL=0 ONSTEAMDECK=0 INFLATPAK=0 SYSTEMSTLCFGDIR="$1" STLDEFGLOBALCFG=/nonexistent
