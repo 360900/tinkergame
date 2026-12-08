@@ -73,10 +73,15 @@ test -x uninstall.sh
 test -f misc/tinkergame.svg
 test -f MIGRATION.md
 
-if grep -R -n --exclude=MIGRATION.md --exclude=LICENSE \
-	--exclude-dir=.git --exclude-dir=tests \
-	-e 'steamtinkerlaunch' -e 'SteamTinkerLaunch' . \
-	| grep -v -e 'sonic2kk/steamtinkerlaunch'; then
+# in a checkout only tracked files, not local notes
+legacyGrep() {
+	if [ -e .git ] && command -v git >/dev/null 2>&1; then
+		git grep -n "$@" -- ':(exclude,glob)**/MIGRATION.md' ':(exclude,glob)**/LICENSE' ':(exclude,glob)**/tests/**'
+	else
+		grep -R -n --exclude=MIGRATION.md --exclude=LICENSE --exclude-dir=.git --exclude-dir=tests "$@" .
+	fi
+}
+if legacyGrep -e 'steamtinkerlaunch' -e 'SteamTinkerLaunch' | grep -v -e 'sonic2kk/steamtinkerlaunch'; then
 	printf '%s\n' 'legacy project name found outside migration documentation' >&2
 	exit 1
 fi
