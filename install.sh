@@ -36,6 +36,10 @@ die() {
 	exit 1
 }
 
+asRoot() {
+	if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
+}
+
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--user) MODE="user" ;;
@@ -76,11 +80,7 @@ case "$MODE" in
 		;;
 	system)
 		echo "Installing TinkerGame system-wide to '/usr'"
-		if [ "$(id -u)" -eq 0 ]; then
-			make install
-		else
-			sudo make install
-		fi
+		asRoot make install
 		BINDIR="/usr/bin"
 		;;
 	prefix)
@@ -104,6 +104,20 @@ if [ -e "$BINDIR/tinkergame-uninstall" ]; then
 	else
 		echo "note: could not remove the legacy '$BINDIR/tinkergame-uninstall' - remove it with sudo"
 	fi
+fi
+
+# switcheroo-control only lists the dedicated GPU while its service runs
+CARDS="$(find /sys/class/drm -maxdepth 1 -name 'card[0-9]*' ! -name 'card*-*' 2>/dev/null | wc -l)"
+if [ "$CARDS" -ge 2 ] && [ -d /run/systemd/system ] && command -v switcherooctl >/dev/null 2>&1 && [ -z "$(switcherooctl list 2>/dev/null)" ]; then
+	REPLY="n"
+	if [ -t 0 ]; then
+		printf '\n%s' "Found $CARDS GPUs, but the switcheroo-control service is off. Enable it to switch to the dedicated GPU? [Y/n] "
+		read -r REPLY || REPLY="n"
+	fi
+	case "${REPLY:-y}" in
+		[Yy]*) asRoot systemctl enable --now switcheroo-control.service || echo "note: could not enable the switcheroo-control service" ;;
+		*) echo "note: to switch to the dedicated GPU, run 'sudo systemctl enable --now switcheroo-control'" ;;
+	esac
 fi
 
 echo ""
