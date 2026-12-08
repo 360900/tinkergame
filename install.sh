@@ -105,13 +105,15 @@ if [ -e "$BINDIR/tinkergame-uninstall" ]; then
 	fi
 fi
 
-# switcheroo-control finds the dedicated GPU, but only while its service runs
+# switcheroo-control, or cardwire in its place, finds the dedicated GPU, but only while its service runs
 . lib/core/switcheroo.sh
 CARDS="$(find /sys/class/drm -maxdepth 1 -name 'card[0-9]*' ! -name 'card*-*' 2>/dev/null | wc -l)"
 SWCMD="systemctl enable --now switcheroo-control.service"
 SWASK=""
-if [ "$CARDS" -lt 2 ]; then
+if [ "$CARDS" -lt 2 ] || [ -n "$(switcherooList)" ]; then
 	:
+elif command -v cardwire >/dev/null 2>&1; then
+	echo "note: cardwire's service is off, so TinkerGame can't switch to the dedicated GPU. To start it: sudo systemctl enable --now cardwired"
 elif ! switcherooInstalled; then
 	if [ -d /run/systemd/system ] && PKG="$(switcherooInstallCmd)"; then
 		SWCMD="$PKG && $SWCMD"
@@ -119,7 +121,7 @@ elif ! switcherooInstalled; then
 	else
 		echo "note: switcheroo-control is not installed, so TinkerGame can't switch to the dedicated GPU"
 	fi
-elif [ -d /run/systemd/system ] && [ -z "$(switcherooctl list 2>/dev/null)" ]; then
+elif [ -d /run/systemd/system ]; then
 	SWASK="Found $CARDS GPUs, but the switcheroo-control service is off. Enable it to switch to the dedicated GPU?"
 fi
 if [ -n "$SWASK" ]; then
