@@ -91,8 +91,8 @@ the [YAD wiki page](https://github.com/360900/tinkergame/wiki/Yad). The
 AppImage needs FUSE 2: `libfuse2t64` on Debian 13 and Ubuntu 24.04 or newer,
 `libfuse2` elsewhere.
 
-On PCs with more than one GPU, the installer and TinkerGame offer to enable the
-switcheroo-control service if your distribution does not. To enable it
+On PCs with more than one GPU, the installer and TinkerGame offer to install
+switcheroo-control and enable its service when needed. To enable the service
 yourself: `sudo systemctl enable --now switcheroo-control`.
 
 Some features need extra tools, such as `xdotool` for X11 window automation
