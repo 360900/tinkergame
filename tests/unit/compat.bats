@@ -59,3 +59,37 @@ setup() {
 	run CompatTool add
 	[ "$status" -ne 0 ]
 }
+
+# a full copy in the compat dir, as ProtonPlus (.protonplus) or ProtonUp-Qt (VERSION.txt) installs it
+managed_copy() {
+	mkdir -p "$STEAMCOMPATOOLS/TinkerGame"
+	printf '#!/bin/sh\nexit 0\n' >"$STEAMCOMPATOOLS/TinkerGame/$PROGCMD"
+	touch "$STEAMCOMPATOOLS/TinkerGame/$1" "$STEAMCOMPATOOLS/TinkerGame/$CTVDF"
+}
+
+@test "CompatTool add: leaves a copy installed by ProtonPlus alone" {
+	local tool="$BATS_TEST_TMPDIR/fake/bin/tinkergame"
+	mkdir -p "${tool%/*}"
+	printf '#!/bin/sh\nexit 0\n' >"$tool"
+	ONSTEAMDECK=1
+	managed_copy .protonplus
+
+	run CompatTool add "$tool"
+	[ "$status" -ne 0 ]
+	[ ! -L "$STEAMCOMPATOOLS/TinkerGame/$PROGCMD" ]
+	[[ "$output" == *"installed by ProtonPlus"* ]]
+
+	run CompatTool add "$STEAMCOMPATOOLS/TinkerGame/$PROGCMD"
+	[ "$status" -eq 0 ]
+	[ ! -L "$STEAMCOMPATOOLS/TinkerGame/$PROGCMD" ]
+}
+
+@test "CompatTool del: leaves a copy installed by ProtonUp-Qt alone" {
+	managed_copy VERSION.txt
+
+	run CompatTool del
+	[ "$status" -ne 0 ]
+	[ -f "$STEAMCOMPATOOLS/TinkerGame/$PROGCMD" ]
+	[ -f "$STEAMCOMPATOOLS/TinkerGame/VERSION.txt" ]
+	[[ "$output" == *"installed by ProtonUp-Qt"* ]]
+}
