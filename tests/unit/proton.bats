@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit tests for getProtonInternalName (compat tool name resolution).
+# Unit tests for Proton name resolution and the missing-Proton picker.
 
 setup() {
 	load helpers
@@ -79,4 +79,44 @@ setup() {
 	mkdir -p "$tooldir"
 
 	[ -z "$(getProtonDisplayName "$tooldir/proton")" ]
+}
+
+# needNewProton with two installed versions, the game's missing one and a yad
+# stub that prints $STUB_PICK (quoted like yad with --quoted-output) and exits $STUB_RC
+pick_setup() {
+	HAVEINPROTON=0 ISGAME=2 USEPROTON="none"
+	YAD="$BATS_TEST_TMPDIR/yad"
+	export YADLOG="$BATS_TEST_TMPDIR/yad.log"
+	cat >"$YAD" <<-'STUB'
+		#!/bin/sh
+		printf '%s\n' "$*" >>"$YADLOG"
+		case "$*" in *--quoted-output*) q="'" ;; esac
+		[ -n "$STUB_PICK" ] && printf '%s\n' "$q$STUB_PICK$q"
+		exit "${STUB_RC:-0}"
+	STUB
+	chmod +x "$YAD"
+	ProtonCSV=("GE-Proton10-26;/p/ge/proton" "proton-9.0-4;/p/9/proton")
+	PROTONCSV="$BATS_TEST_TMPDIR/ProtonCSV.txt"
+	printf '%s\n' "${ProtonCSV[@]}" >"$PROTONCSV"
+	getAvailableProtonVersions() { :; }
+	pollWinRes() { :; }
+	setNewProtVars() { echo "$1" >"$BATS_TEST_TMPDIR/picked"; }
+	setNOP() { echo nop >"$BATS_TEST_TMPDIR/picked"; }
+}
+
+@test "needNewProton: offers the installed versions and uses the pick" {
+	pick_setup
+	export STUB_PICK="GE-Proton10-26"
+	needNewProton
+	[ "$(cat "$BATS_TEST_TMPDIR/picked")" = "/p/ge/proton" ]
+	grep -qF "GE-Proton10-26!proton-9.0-4" "$YADLOG"
+	[ -z "$(grep -F "none" "$YADLOG")" ]
+}
+
+@test "needNewProton: Cancel uses the newest official Proton instead of asking again" {
+	pick_setup
+	export STUB_PICK="" STUB_RC=1
+	needNewProton
+	[ "$(cat "$BATS_TEST_TMPDIR/picked")" = "nop" ]
+	[ "$(grep -c . "$YADLOG")" -eq 1 ]
 }

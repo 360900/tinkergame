@@ -135,17 +135,18 @@ function needNewProton {
 		writelog "INFO" "${FUNCNAME[0]} - No Proton Version was found - opening a requester to choose from one"
 		createProtonList
 
-		PICKPROTON="$("$YAD" --f1-action="$F1ACTION" --window-icon="$STLICON" --center "${WINDECO[@]}" --form --scroll --separator="\n" --quoted-output \
+		# installed versions only, so any pick resolves
+		PICKPROTON="$("$YAD" --f1-action="$F1ACTION" --window-icon="$STLICON" --center "${WINDECO[@]}" --form --scroll --separator="\n" \
 		--text="$(spanFont "$GUI_NEEDNEWPROTON" "H")" \
-		--field="$GUI_NEEDNEWPROTON2":CB "$(cleanDropDown "${USEPROTON/#-/ -}" "$PROTYADLIST")" \
-		--title="$TITLE" "$GEOM")"
+		--field="$GUI_NEEDNEWPROTON2":CB "$PROTYADLIST" \
+		--title="$TITLE" "$GEOM")" || PICKPROTON=""
 
 		if [ -n "$PICKPROTON" ]; then
 			writelog "INFO" "${FUNCNAME[0]} - Selected Proton Version $PICKPROTON"
 			setNewProtVars "$(getProtPathFromCSV "$PICKPROTON")"
 		else
-			writelog "INFO" "${FUNCNAME[0]} - No Proton Version was selected - try again"
-			"${FUNCNAME[0]}"
+			writelog "INFO" "${FUNCNAME[0]} - No Proton Version was selected - using the newest official one"
+			setNOP
 		fi
 	fi
 }
