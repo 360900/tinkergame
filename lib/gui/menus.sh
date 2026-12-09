@@ -403,7 +403,7 @@ function MainMenu {
 		TGUPDASKED=1
 		tgUpdateDialog "$MMTGUPDATE"
 	fi
-	checkTgUpdate &
+	checkTgUpdateOnce
 	switcherooDialog
 
 	export CURWIKI="$PPW/Main-Menu"

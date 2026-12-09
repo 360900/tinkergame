@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# checkTgUpdate asks GitHub for the newest release at most once a day and
-# tells the user when it is newer than the running version.
+# checkTgUpdate asks GitHub for the newest release on every run and tells the
+# user once when it is newer than the running version.
 
 bats_require_minimum_version 1.5.0
 
@@ -17,7 +17,18 @@ setup() {
 	WGETLOG="$BATS_TEST_TMPDIR/wget.log"
 	WGET="$BATS_TEST_TMPDIR/stubbin/wget"
 	export WGETLOG
-	printf '#!/bin/sh\necho "$@" >>"$WGETLOG"\n[ -n "$STUB_TAG" ] && printf %s "{\\"url\\": \\"x\\", \\"tag_name\\": \\"$STUB_TAG\\", \\"name\\": \\"y\\"}"\nexit 0\n' >"$WGET"
+	# prints the redirect like wget does, or every response URL like wget2 does
+	cat >"$WGET" <<-'EOF'
+		#!/bin/sh
+		echo "$@" >>"$WGETLOG"
+		[ -n "$STUB_TAG" ] || exit 4
+		if [ -n "$STUB_WGET2" ]; then
+			echo "HTTP response 302 Found [https://github.com/360900/tinkergame/releases/latest]" >&2
+			echo "HTTP response 200 OK [https://github.com/360900/tinkergame/releases/tag/$STUB_TAG]" >&2
+		else
+			echo "Location: https://github.com/360900/tinkergame/releases/tag/$STUB_TAG [following]" >&2
+		fi
+	EOF
 	chmod +x "$WGET"
 
 	NOTIFIED=""
@@ -40,7 +51,7 @@ setup() {
 @test "checkTgUpdate: notifies about a newer release and caches it" {
 	export STUB_TAG="v0.2.0-beta.3"
 	checkTgUpdate
-	grep -q "api.github.com/repos/360900/tinkergame/releases/latest" "$WGETLOG"
+	grep -q -- "--spider .*https://github.com/360900/tinkergame/releases/latest" "$WGETLOG"
 	[ "$NOTIFIED" = "TinkerGame v0.2.0-beta.3 is out" ]
 	[ "$(getTgUpdate)" = "v0.2.0-beta.3" ]
 }
@@ -54,27 +65,44 @@ setup() {
 	[ -z "$output" ]
 }
 
-@test "checkTgUpdate: asks GitHub at most once a day" {
+@test "checkTgUpdate: reads the tag from wget2's output" {
+	export STUB_TAG="v0.2.0-beta.3" STUB_WGET2=1
+	checkTgUpdate
+	[ "$(getTgUpdate)" = "v0.2.0-beta.3" ]
+}
+
+@test "checkTgUpdate: notifies once per release" {
 	export STUB_TAG="v0.2.0-beta.3"
 	checkTgUpdate
 	NOTIFIED=""
 	checkTgUpdate
-	[ "$(grep -c . "$WGETLOG")" -eq 1 ]
-	[ -z "$NOTIFIED" ]
-	touch -d '2 days ago' "$TGLATESTFILE"
-	checkTgUpdate
 	[ "$(grep -c . "$WGETLOG")" -eq 2 ]
+	[ -z "$NOTIFIED" ]
+	[ "$(getTgUpdate)" = "v0.2.0-beta.3" ]
+	export STUB_TAG="v0.2.0-beta.4"
+	checkTgUpdate
+	[ "$NOTIFIED" = "TinkerGame v0.2.0-beta.4 is out" ]
 }
 
-@test "checkTgUpdate: being offline counts as today's check" {
+@test "checkTgUpdate: keeps the last known release when GitHub can't be reached" {
 	export STUB_TAG=""
 	checkTgUpdate
-	[ -f "$TGLATESTFILE" ]
-	[ -z "$NOTIFIED" ]
+	[ ! -f "$TGLATESTFILE" ]
+	export STUB_TAG="v0.2.0-beta.3"
 	checkTgUpdate
+	NOTIFIED=""
+	export STUB_TAG=""
+	checkTgUpdate
+	[ -z "$NOTIFIED" ]
+	[ "$(getTgUpdate)" = "v0.2.0-beta.3" ]
+}
+
+@test "checkTgUpdateOnce: checks once per run" {
+	export STUB_TAG="v0.2.0-beta.3"
+	checkTgUpdateOnce
+	checkTgUpdateOnce
+	wait
 	[ "$(grep -c . "$WGETLOG")" -eq 1 ]
-	run getTgUpdate
-	[ "$status" -ne 0 ]
 }
 
 @test "checkTgUpdate: does nothing when turned off" {
@@ -92,7 +120,7 @@ setup() {
 	export STUB_TAG="v1<b>"
 	checkTgUpdate
 	[ -z "$NOTIFIED" ]
-	[ -z "$(cat "$TGLATESTFILE")" ]
+	[ ! -f "$TGLATESTFILE" ]
 }
 
 # --- self update ---------------------------------------------------------
@@ -298,12 +326,10 @@ popup_setup() {
 	[ ! -f "$BATS_TEST_TMPDIR/updated" ]
 	run getTgUpdate
 	[ -z "$output" ]
-	touch -d '2 days ago' "$TGLATESTFILE"
 	checkTgUpdate
 	[ -z "$NOTIFIED" ]
 
 	export STUB_TAG="v0.2.0-beta.4"
-	touch -d '2 days ago' "$TGLATESTFILE"
 	checkTgUpdate
 	[ "$NOTIFIED" = "TinkerGame v0.2.0-beta.4 is out" ]
 	[ "$(getTgUpdate)" = "v0.2.0-beta.4" ]
