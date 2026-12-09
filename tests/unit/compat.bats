@@ -96,6 +96,9 @@ managed_copy() {
 
 @test "keeps the lines ProtonPlus reads and patches" {
 	grep -qF 'SYSTEMSTLCFGDIR="$PREFIX/share/${PROGNAME,,}"' "$TG_ROOT/lib/core/paths.sh"
+	# it refuses releases without these
+	[ -f "$TG_ROOT/data/options.def" ]
+	for d in collections data eval guicfgs lang misc; do [ -d "$TG_ROOT/$d" ]; done
 	# it finds the modules to check from these lines
 	grep -q '^source "\$TG_LIBDIR/' "$TG_SCRIPT"
 	[ -z "$(grep '^[[:space:]]*source "\$TG_LIBDIR/' "$TG_SCRIPT" | grep -v '^[[:space:]]*source "\$TG_LIBDIR/[^"]*"[[:space:]]*$')" ]
