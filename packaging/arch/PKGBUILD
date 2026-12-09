@@ -1,5 +1,5 @@
 pkgname=tinkergame
-pkgver=0.2.0.beta.5
+pkgver=0.2.0.beta.6
 pkgrel=1
 pkgdesc='Steam compatibility tool and game utility manager'
 arch=('any')
