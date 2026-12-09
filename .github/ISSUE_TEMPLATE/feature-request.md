@@ -12,7 +12,7 @@ Feel free to search through currently open issues to see if someone else has alr
 -->
 
 ## System Information
-- TinkerGame version: <!-- e.g. v11.11 -->
+- TinkerGame version: <!-- e.g. v0.2.0-beta.3 -->
 - Distribution: <!-- e.g. Arch Linux, SteamOS -->
 
 ## Feature Description
