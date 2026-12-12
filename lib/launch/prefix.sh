@@ -234,7 +234,7 @@ function redirectSCDP {
 					SCDPPV=0
 				fi
 
-				if [ "$SCDPPV" == "$DESTPROT" ] || [ "$SCDPPV" == "${ORGUSEPROTON//proton-}" ]; then
+				if [ "$SCDPPV" == "$DESTPROT" ] || [ "$SCDPPV" == "${USEPROTON//proton-}" ]; then
 					writelog "INFO" "${FUNCNAME[0]} - Proton in $CODA '$STEAM_COMPAT_DATA_PATH' matches the expected version '$DESTPROT' (allowing minor version mismatch)"
 					CDPVOK=1
 				else
@@ -305,7 +305,7 @@ function redirectSCDP {
 		VERSPROTMAJOR="$( printf '%s' "${USEPROTON}" | sed -e 's/-\(rc\|beta\)[0-9]\+$//' \
 															-e 's/-[0-9A-Za-z_]\+$//' )"
 		# Above first removes -beta# and -rc# from Proton names. Then turns the Proton name from "proton-8.0-3c" to "proton-8.0"
-		VERSFIX="$(grep "${PROTVERSNOMINOR}" "$PROTONCSV" | cut -d ';' -f1 | sort -nr | head -n1)"
+		VERSFIX="$([ -n "$VERSPROTMAJOR" ] && grep -F "${VERSPROTMAJOR}" "$PROTONCSV" | cut -d ';' -f1 | sort -nr | head -n1)"
 
 		if [ "${ONLYPROTMAJORREDIRECT}" -eq 1 ]; then  # Only create redirect folders for major Proton version bumps, such as GE-Proton7 -> GE-Proton8, or Proton 7.0 -> Proton 8.0 (IGNORING minor fix versions)
 			DESTPROT1="${VERSPROTMAJOR//proton-}"

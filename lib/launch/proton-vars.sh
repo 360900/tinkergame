@@ -13,7 +13,14 @@ function getProtPathFromCSV {
 	fi
 
 	if [ -f "$PROTONCSV" ]; then
-		grep "^$1" "$PROTONCSV" | sort -nr | head -n1 | cut -d ';' -f2
+		# an exact name match wins: a prefix match alone picks e.g. 'proton-tkg_wow' for 'proton-tkg'
+		local EXACTPROT
+		EXACTPROT="$(awk -F ';' -v n="$1" '{ gsub(/"/, "") } $1 == n { print $2; exit }' "$PROTONCSV")"
+		if [ -n "$EXACTPROT" ]; then
+			echo "$EXACTPROT"
+		else
+			grep "^$1" "$PROTONCSV" | sort -nr | head -n1 | cut -d ';' -f2
+		fi
 	fi
 }
 
@@ -135,16 +142,27 @@ function needNewProton {
 		writelog "INFO" "${FUNCNAME[0]} - No Proton Version was found - opening a requester to choose from one"
 		createProtonList
 
+		# preselect the wanted Proton only if it is actually installed, else the first available one
+		PRESELPROTON="${PROTYADLIST%%!*}"
+		if [ -n "$USEPROTON" ] && [ -f "$(getProtPathFromCSV "$USEPROTON")" ]; then
+			PRESELPROTON="${USEPROTON/#-/ -}"
+		fi
+
+		PICKRC=0
 		PICKPROTON="$("$YAD" --f1-action="$F1ACTION" --window-icon="$STLICON" --center "${WINDECO[@]}" --form --scroll --separator="\n" --quoted-output \
 		--text="$(spanFont "$GUI_NEEDNEWPROTON" "H")" \
-		--field="$GUI_NEEDNEWPROTON2":CB "$(cleanDropDown "${USEPROTON/#-/ -}" "$PROTYADLIST")" \
-		--title="$TITLE" "$GEOM")"
+		--field="$GUI_NEEDNEWPROTON2":CB "$(cleanDropDown "$PRESELPROTON" "$PROTYADLIST")" \
+		--title="$TITLE" "$GEOM")" || PICKRC=$?
+		# --quoted-output wraps the value in single quotes
+		PICKPROTON="${PICKPROTON//\'/}"
 
-		if [ -n "$PICKPROTON" ]; then
-			writelog "INFO" "${FUNCNAME[0]} - Selected Proton Version $PICKPROTON"
+		if [ "$PICKRC" -ne 0 ]; then
+			writelog "INFO" "${FUNCNAME[0]} - Proton selection was cancelled"
+		elif [ -n "$PICKPROTON" ] && [ -f "$(getProtPathFromCSV "$PICKPROTON")" ]; then
+			writelog "INFO" "${FUNCNAME[0]} - Selected Proton Version '$PICKPROTON'"
 			setNewProtVars "$(getProtPathFromCSV "$PICKPROTON")"
 		else
-			writelog "INFO" "${FUNCNAME[0]} - No Proton Version was selected - try again"
+			writelog "INFO" "${FUNCNAME[0]} - No valid Proton Version '$PICKPROTON' was selected - try again"
 			"${FUNCNAME[0]}"
 		fi
 	fi

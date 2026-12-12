@@ -80,3 +80,34 @@ setup() {
 
 	[ -z "$(getProtonDisplayName "$tooldir/proton")" ]
 }
+
+@test "getProtPathFromCSV: an exact name wins over a longer name with the same prefix" {
+	local c="$BATS_TEST_TMPDIR/compat"
+	mkdir -p "$c/p1" "$c/p10" "$BATS_TEST_TMPDIR/shm"
+	touch "$c/p1/proton" "$c/p10/proton"
+	touch -d '-2 min' "$c"
+	export PROTONCSV="$BATS_TEST_TMPDIR/shm/ProtonCSV.txt"
+	printf '%s\n' "proton-tkg_wow;$c/p10/proton" "proton-tkg;$c/p1/proton" >"$PROTONCSV"
+	[ "$(getProtPathFromCSV proton-tkg)" = "$c/p1/proton" ]
+	[ "$(getProtPathFromCSV proton-tkg_wow)" = "$c/p10/proton" ]
+}
+
+@test "needNewProton: the picked Proton is used even though yad quotes it" {
+	local c="$BATS_TEST_TMPDIR/compat"
+	mkdir -p "$c/p1" "$BATS_TEST_TMPDIR/shm"
+	touch "$c/p1/proton"
+	touch -d '-2 min' "$c"
+	export PROTONCSV="$BATS_TEST_TMPDIR/shm/ProtonCSV.txt"
+	# two entries: a one-line list counts as empty and gets rebuilt
+	printf '%s\n' "proton-good;$c/p1/proton" "proton-other;$c/p1/proton" >"$PROTONCSV"
+	export YAD="$BATS_TEST_TMPDIR/yad"
+	printf '#!/bin/sh\necho "'"'"'proton-good'"'"'"\n' >"$YAD"
+	chmod +x "$YAD"
+	getAvailableProtonVersions() { :; }
+	pollWinRes() { :; }
+	createProtonList() { PROTYADLIST="proton-good"; }
+	setNewProtVars() { echo "SET:$1" >"$BATS_TEST_TMPDIR/set"; }
+	HAVEINPROTON=0 USEPROTON="proton-gone"
+	needNewProton
+	[ "$(cat "$BATS_TEST_TMPDIR/set")" = "SET:$c/p1/proton" ]
+}

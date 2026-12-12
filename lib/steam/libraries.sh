@@ -1627,9 +1627,15 @@ function removeSteamGrids {
 	if [ -z "$1" ]; then
 		writelog "ERROR" "${FUNCNAME[0]} - No parameter given, cannot remove artwork, skipping"
 		echo "You must provide either a Steam AppID to remove artwork for, or specify 'all' to remove all game artwork"
+		return 1
 	fi
 
-	if [ "$1" == "all" ]; then
+	if [ -z "$STUIDPATH" ]; then
+		writelog "ERROR" "${FUNCNAME[0]} - Steam user directory unknown, cannot remove artwork, skipping"
+		return 1
+	fi
+
+	if [ "$RMGAMEGRID" == "all" ]; then
 		writelog "INFO" "${FUNCNAME[0]} - Removing grid artwork for all Steam games"
 		echo "Removing grid artwork for all Steam games..."
 		rmDirIfExists "${SGGRIDDIR}"

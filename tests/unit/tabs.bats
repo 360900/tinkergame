@@ -69,6 +69,10 @@ case "$1" in
 				printf 'plugval%d\n' "$i"
 				i=$((i + 1))
 			done
+			# real yad ends a form output with one extra empty line
+			echo
+			# STUB_PLUG_EXTRA=1: print one value too many (a broken tab)
+			[ -z "$STUB_PLUG_EXTRA" ] || printf 'extra\n'
 		}
 		trap 'plug_out; exit 0' USR1
 		trap 'exit 0' TERM USR2 INT
@@ -192,6 +196,12 @@ TPL
 	grep -q '^USEGAMESCOPE="plugval2"$' "$STLGAMECFG"
 }
 
+@test "tabs: a tab with the wrong number of values saves nothing" {
+	STUB_PLUG_EXTRA=1 STUB_PLUGS=3 STUB_YAD_RC=6 run openTabbedMenu 0 "$TGMENU" "TestMenu" "$STLICON" "EMPTY" "1" "Test Title" "none" "MENU_GAME"
+	[ "$status" -eq 6 ]
+	[ ! -s "$MKCFG" ]
+}
+
 @test "tabs: fallback when disabled via USETABBEDMENU=0" {
 	USETABBEDMENU=0
 	run openTabbedMenu 0 "$TGMENU" "TestMenu" "$STLICON" "EMPTY" "1" "Test Title" "none" "MENU_GAME"
@@ -250,4 +260,15 @@ STUB
 
 	run openTabbedMenu 0 "$TGMENU" "TestMenu" "$STLICON" "EMPTY" "1" "Test Title" "none" "MENU_GAME"
 	[ "$status" -eq 3 ]
+}
+
+@test "saveMenuEntries: an apostrophe in a value survives yad's quoting" {
+	STLGAMECFG="$BATS_TEST_TMPDIR/game.conf"
+	printf 'GAMEARGS="none"\n' >"$STLGAMECFG"
+	local m="$BATS_TEST_TMPDIR/apmenu"
+	printf '%s\n' "--field=\"args ('GAMEARGS')\" \"x\" \`#MENU_GAME\` \\" >"$m-$TMPL"
+	MKCFG="$BATS_TEST_TMPDIR/apout"
+	printf '%s\n' "'/games/Baldur'\\''s Gate 3'" >"$MKCFG"
+	( set +e; saveMenuEntries "$m" )
+	grep -qx "GAMEARGS=\"/games/Baldur's Gate 3\"" "$STLGAMECFG"
 }

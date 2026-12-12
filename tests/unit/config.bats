@@ -237,3 +237,32 @@ setup() {
 	PROTON_LOG_DIR="$STLCFGDIR/protonlogs" updateConfigFile "$f" "default_template"
 	grep -q '^PROTON_LOG_DIR="STLCFGDIR/protonlogs"$' "$f"
 }
+
+@test "loadCfg: quotes inside a value are kept, only the surrounding pair is stripped" {
+	local f="$BATS_TEST_TMPDIR/game.conf"
+	printf '%s\n' 'GAMEARGS="--opt="a b" -x"' 'PLAIN=bare' >"$f"
+	loadCfg "$f" X
+	[ "$GAMEARGS" = '--opt="a b" -x' ]
+	[ "$PLAIN" = "bare" ]
+}
+
+@test "updateConfigEntry: changing a value back in the same session is saved" {
+	local f="$BATS_TEST_TMPDIR/game.conf"
+	printf 'USEMANGOHUD="0"\n' >"$f"
+	loadCfg "$f" X
+	( set +e
+		updateConfigEntry USEMANGOHUD 1 "$f"
+		grep -qx 'USEMANGOHUD="1"' "$f" || exit 1
+		updateConfigEntry USEMANGOHUD 0 "$f"
+		grep -qx 'USEMANGOHUD="0"' "$f"
+	)
+}
+
+@test "updateConfigEntry: an active key wins over a commented-out copy" {
+	local f="$BATS_TEST_TMPDIR/game.conf"
+	printf '#USEGAMESCOPE="0"\nUSEGAMESCOPE="0"\n' >"$f"
+	USEGAMESCOPE=0
+	( set +e; updateConfigEntry USEGAMESCOPE 1 "$f" )
+	[ "$(grep -c '^USEGAMESCOPE=' "$f")" -eq 1 ]
+	grep -qx 'USEGAMESCOPE="1"' "$f"
+}
