@@ -35,6 +35,8 @@ setup() {
 #!/usr/bin/env bash
 while [ "$#" -gt 0 ]; do
 	case "$1" in
+		# dlCheck asks whether it can draw a progress bar: this one can't
+		--help) exit 0 ;;
 		-q) shift ;;
 		-O) DEST="$2"; shift 2 ;;
 		*) SOURCE="$1"; shift ;;
