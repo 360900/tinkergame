@@ -57,6 +57,20 @@ setup() {
 	[ "$DL_D3D47_32" = "https://example.invalid/d3dcompiler_47.dll" ]
 }
 
+@test "loadCfg: the former default ReShade version follows the default, a chosen one is kept" {
+	STLDEFGLOBALCFG="$BATS_TEST_TMPDIR/global.conf"
+	printf '%s\n' 'RSVERS="6.6.2"' 'YADTHEME="x"' > "$STLDEFGLOBALCFG"
+	unset RSVERS
+	loadCfg "$STLDEFGLOBALCFG" X || true	# not errexit-safe
+	[ "$RSVERS" = "6.8.0" ]
+	grep -qx 'RSVERS="6.8.0"' "$STLDEFGLOBALCFG"
+	grep -qx 'YADTHEME="x"' "$STLDEFGLOBALCFG"
+	printf '%s\n' 'RSVERS="6.7.3"' > "$STLDEFGLOBALCFG"
+	unset RSVERS
+	loadCfg "$STLDEFGLOBALCFG" X || true
+	[ "$RSVERS" = "6.7.3" ]
+}
+
 # --- ReShade itself ---
 
 rs_setup() {

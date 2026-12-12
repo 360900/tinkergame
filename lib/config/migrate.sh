@@ -93,6 +93,14 @@ function migrateCfgOption {
 			updateConfigEntry "USERESHADE" "$USERESHADE" "$STLGAMECFG"
 		fi
 	elif [ "$1" == "$STLDEFGLOBALCFG" ]; then
+		# a former default ReShade version follows the default
+		if [ "$RSVERS" == "6.6.2" ]; then
+			unset RSVERS
+			setDefaultCfgValues global
+			writelog "INFO" "${FUNCNAME[0]} - Updating the former default ReShade version 6.6.2 to '$RSVERS'"
+			touch "$FUPDATE"
+			updateConfigEntry "RSVERS" "$RSVERS" "$STLDEFGLOBALCFG"
+		fi
 		# MO2 installs from its .7z archive now: point a custom .exe installer to the .7z next to it, or drop it
 		if [[ "${MO2CUSTOMINSTALLER,,}" == *.exe ]]; then
 			OLDMO2CI="$MO2CUSTOMINSTALLER"

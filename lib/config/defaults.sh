@@ -93,7 +93,7 @@ function setDefaultCfgValues {
 		if [ -z "$LUXTORPEDACMD" ]; then		LUXTORPEDACMD="$STEAMCOMPATOOLS/luxtorpeda/luxtorpeda.sh"; fi
 		if [ -z "$LUXTORPEDAARGS" ]; then		LUXTORPEDAARGS="wait-before-run"; fi
 		if [ -z "$DOWNLOAD_RESHADE" ]; then		DOWNLOAD_RESHADE="1"; fi
-		if [ -z "$RSVERS" ]; then		RSVERS="6.6.2"; fi
+		if [ -z "$RSVERS" ]; then		RSVERS="6.8.0"; fi
 		if [ -z "$AUTOBUMPRESHADE" ]; then		AUTOBUMPRESHADE="0"; fi
 		if [ -z "$RESHADESRCDIR" ]; then		RESHADESRCDIR="$STLDLDIR/reshade"; fi
 		if [ -z "$D3D47_64" ]; then		D3D47_64="${D3D47//./_64.}"; fi
