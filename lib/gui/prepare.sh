@@ -112,6 +112,12 @@ function prepareGUI {
 		writelog "INFO" "${FUNCNAME[0]} - Yad has no '--image-on-top' option (removed in Yad 15.0) - omitting it"
 	fi
 
+	# without a width in characters a wrapping --text makes its window far too tall
+	YADTEXTW=()
+	if yadSupportsOption "--text-width"; then
+		YADTEXTW=( "--text-width=54" )
+	fi
+
 	WINDECO=( "--undecorated" )
 	if [ -n "$USEWINDECO" ]; then
 		if [ "$USEWINDECO" -eq 1 ]; then

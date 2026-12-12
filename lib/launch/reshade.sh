@@ -86,25 +86,18 @@ function createDLReShadeList {
 }
 
 function dlReShade {
-	if [ -z "$1" ]; then
-		DLVERS="$RSVERS"
-	else
-		DLVERS="$1"
+	local DLVERS="${1:-$RSVERS}" DLDST
+	DLDST="$RESHADESRCDIR/${RSSU}_${DLVERS}.exe"
+	mkProjDir "$RESHADESRCDIR"
+	# reshade.me turns wget away
+	if ! command -v curl >/dev/null; then
+		writelog "ERROR" "${FUNCNAME[0]} - 'curl' is required to download ${RESH}"
+		return 127
 	fi
-
-	DLDST="${RESHADESRCDIR}/${RSSU}_${DLVERS}.exe"
-	RSSETUP="${RESHADEDLURL}/${RSSU}_${DLVERS}.exe"
-
-	dlCheck "$RSSETUP" "$DLDST" "X" "Downloading $RSSU"
-	echo "$DLVERS" > "${DLDST//.exe/.log}"
-
-	if [ ! -s "$DLDST" ]; then
-		writelog "SKIP" "${FUNCNAME[0]} - Downloaded file '$DLDST' is empty - removing"
-		rm "$DLDST" 2>/dev/null
-	else
-		"$UNZIP" -qo "$DLDST" -d "$RESHADESRCDIR/${DLVERS}" 2>/dev/null
-		writelog "INFO" "${FUNCNAME[0]} - Downloaded and extracted ${RESH}-v${DLVERS} file '$DLDST'"
-	fi
+	DLTOOL=curl dlCheck "$RESHADEDLURL/${RSSU}_${DLVERS}.exe" "$DLDST" "X" "Downloading $RSSU" || return 1
+	# the setup is a zip behind an exe stub, which unzip warns about
+	"$UNZIP" -qo "$DLDST" -d "$RESHADESRCDIR/$DLVERS" 2>/dev/null
+	writelog "INFO" "${FUNCNAME[0]} - Downloaded and extracted ${RESH}-v${DLVERS} file '$DLDST'"
 }
 
 function overrideReShadeVersion {
@@ -128,52 +121,26 @@ function overrideReShadeVersion {
 	fi
 }
 
-# prepare reshade files if not found:
+function haveReshadeDlls {
+	[ -s "$RESHADESRCDIR/$RSVERS/$RS_64" ] && [ -s "$RESHADESRCDIR/$RSVERS/$RS_32" ]
+}
+
+function dlReshadeFiles {
+	dld3d47 "32"
+	dld3d47 "64"
+	haveReshadeDlls || dlReShade
+}
+
+# Download the ReShade files that are missing.  Fails, after telling the user
+# why, when ReShade can't be installed.
 function prepareReshadeFiles {
+	local RC=0 TXT
 	overrideReShadeVersion
-	if [ "$DOWNLOAD_RESHADE" -eq 1 ]; then
-	writelog "INFO" "${FUNCNAME[0]} - DOWNLOAD_RESHADE enabled"
-		if [ ! -f "$D3D47DLDIR/$D3D47_32" ]; then
-			writelog "404" "${FUNCNAME[0]} - '$D3D47DLDIR/$D3D47_32' missing - downloading"
-
-			if [ ! -d "$RESHADESRCDIR" ]; then
-				writelog "404" "${FUNCNAME[0]} - '$RESHADESRCDIR' does not exist - trying to create it"
-				mkProjDir "$RESHADESRCDIR"
-			fi
-		fi
-		dld3d47 "32"
-		dld3d47 "64"
-
-		#Check if ReShade file are missing
-		if [ ! -f "$RESHADESRCDIR/$RSVERS/$RS_64" ] || [ ! -f "$RESHADESRCDIR/$RSVERS/$RS_32" ]; then
-			writelog "404" "${FUNCNAME[0]} - '$RESHADESRCDIR/$RSVERS/$RS_64' and/or '$RS_32' missing - downloading"
-			dlReShade
-		fi
-
-		if [ ! -f "$RESHADESRCDIR/$RSVERS/$RS_64_VK" ] || [ ! -f "$RESHADESRCDIR/$RSVERS/$RS_32_VK" ]; then
-			writelog "404" "${FUNCNAME[0]} - '$RESHADESRCDIR/$RSVERS/$RS_64_VK' and/or '$RS_32_VK' missing - downloading"
-			dlReShade
-		fi
-
-		#Check if ReShade file is zero bytes
-		if [ ! -s "$RESHADESRCDIR/$RSVERS/$RS_64" ] || [ ! -s "$RESHADESRCDIR/$RSVERS/$RS_32" ]; then
-			writelog "404" "${FUNCNAME[0]} - '$RESHADESRCDIR/$RSVERS/$RS_64' and/or '$RS_32' corrupted - downloading"
-			dlReShade
-		fi
-		if [ ! -s "$RESHADESRCDIR/$RSVERS/$RS_64_VK" ] || [ ! -s "$RESHADESRCDIR/$RSVERS/$RS_32_VK" ]; then
-			writelog "404" "${FUNCNAME[0]} - '$RESHADESRCDIR/$RSVERS/$RS_64_VK' and/or '$RS_32_VK' corrupted - downloading"
-			dlReShade
-		fi
-
-		if [ "$RESHADEUPDATE" -eq 1 ]; then
-			if [ -f "${RESHADESRCDIR}/${RSSU}.log" ]; then
-				writelog "INFO" "${FUNCNAME[0]} - Found ${RESH} download log '${RESHADESRCDIR}/${RSSU}.log'"
-				if [ "$RSVERS" != "$(cat "${RESHADESRCDIR}/${RSSU}.log")" ]; then
-					writelog "INFO" "${FUNCNAME[0]} - Last downloaded is ${RESH} version '$(cat "${RESHADESRCDIR}/${RSSU}.log")' is not equal to the latest available ${RESH} version '$RSVERS' - updating"
-					dlReShade
-				fi
-			fi
-		fi
+	# once per run: checkReshade may install again
+	if [ "$DOWNLOAD_RESHADE" -eq 1 ] && [ -z "${RSDLTRIED:-}" ] \
+		&& { ! haveReshadeDlls || [ ! -s "$D3D47DLDIR/$D3D47_32" ] || [ ! -s "$D3D47DLDIR/$D3D47_64" ]; }; then
+		RSDLTRIED=1
+		StatusWindow "$(strFix "$NOTY_DLCUSTOMPROTON" "$RESH")" dlReshadeFiles "DownloadReShadeStatus" || RC=$?
 	fi
 
 	# make sure Depth3D is even wanted
@@ -181,6 +148,111 @@ function prepareReshadeFiles {
 		writelog "INFO" "${FUNCNAME[0]} - RESHADE_DEPTH3D enabled"
 		StatusWindow "$GUI_DLSHADER" "dlShaders depth3d" "DownloadShadersStatus"
 	fi
+
+	if ! haveReshadeDlls; then
+		writelog "ERROR" "${FUNCNAME[0]} - '$RS_64' and '$RS_32' missing in '$RESHADESRCDIR/$RSVERS' - not installing ${RESH}"
+		if [ "$RC" -eq 127 ]; then
+			TXT="$GUI_RESHADENOCURL"
+		else
+			TXT="$(strFix "$GUI_RESHADEDLFAIL" "$(tgMarkupEscape "$RESHADEDLURL")" "$(tgMarkupEscape "$LOGFILE")")"
+		fi
+		# who turned the download off brings the files
+		[ "$DOWNLOAD_RESHADE" -ne 1 ] || "$YAD" --window-icon="$STLICON" --title="${PROGNAME}-${RESH}" --on-top --center --width=500 --borders=16 \
+			--text="$TXT" "${YADTEXTW[@]}" "${WINDECO[@]}" --button="$BUT_DONE":0 >/dev/null 2>&1 || :
+		return 1
+	fi
+}
+
+# Hook name ($DXGI, $D3D9 or $OGL32) of the graphics API the PE file $1
+# mentions, the newest first: DX10+ games load d3d9.dll too, for its debug
+# markers.
+function getPeGfxApi {
+	local NAMES
+	NAMES="$(grep -aoiE '(d3d9|d3dx9_[0-9]+|d3d1[0-2]|dxgi|opengl32)\.dll' "$1" 2>/dev/null | tr '[:upper:]' '[:lower:]' | sort -u)"
+	if grep -q "^d3d1\|^dxgi" <<< "$NAMES"; then
+		echo "$DXGI"
+	elif grep -q "^d3d" <<< "$NAMES"; then
+		echo "$D3D9"
+	elif [ -n "$NAMES" ]; then
+		echo "$OGL32"
+	fi
+}
+
+# Hook names for the game with the exe $1: one when its files agree, several
+# when they don't, none when they tell nothing.
+function getGameGfxApis {
+	local API PEFILE
+	API="$(getPeGfxApi "$1")"
+	if [ -n "$API" ]; then
+		echo "$API"
+		return
+	fi
+	# a launcher stub or an engine keeps its renderer in a library.  Wrappers,
+	# bundled browsers and shader compilers tell nothing about the game
+	while IFS= read -r -d '' PEFILE; do
+		getPeGfxApi "$PEFILE"
+	done < <(find "${1%/*}" -maxdepth 3 -type f -iname '*.dll' -size -300M \
+		! -iname "$DXGI" ! -iname "$D3D9" ! -iname "$D3D11" ! -iname "$OGL32" \
+		! -iname 'libglesv2.dll' ! -iname 'libegl.dll' ! -iname 'libcef.dll' ! -iname 'chrome_elf.dll' \
+		! -iname 'd3dcompiler_*.dll' ! -iname 'vk_swiftshader.dll' -print0 2>/dev/null) | sort -u
+}
+
+# Ask which graphics API the game uses, $1 being the preselected hook name.
+# Prints the picked hook name, fails when the dialog is dismissed.
+function askReShadeApi {
+	local PRE="${1:-$DXGI}" ROW TXT
+	local -a ROWS=()
+	TXT="$(strFix "$GUI_RESHADEAPI" "$(tgMarkupEscape "$SGNAID")")"
+	if [[ "$AID" =~ ^[0-9]+$ ]]; then
+		TXT+="
+<a href='https://www.pcgamingwiki.com/api/appid.php?appid=$AID'>$GUI_RESHADEAPIHELP</a>"
+	fi
+	for ROW in "$D3D9|DirectX 9" "$DXGI|DirectX 10, 11, 12" "$OGL32|OpenGL"; do
+		if [ "${ROW%%|*}" == "$PRE" ]; then
+			ROWS+=( TRUE )
+		else
+			ROWS+=( FALSE )
+		fi
+		ROWS+=( "${ROW%%|*}" "${ROW#*|}" )
+	done
+	"$YAD" --window-icon="$STLICON" --title="${PROGNAME}-${RESH}" --on-top --center --width=500 --height=250 --borders=16 \
+		--text="$TXT" "${WINDECO[@]}" --list --radiolist --no-headers --column=pick --column=dll:HD --column=api \
+		--hide-column=2 --print-column=2 --separator="" "${ROWS[@]}" \
+		--button="$BUT_CAN":1 --button="$BUT_SELECT":0 2>/dev/null
+}
+
+# ReShade is installed in the game dir as $1, switched on or off
+function isReshadeDll {
+	{ [ -f "$INSTDESTDIR/$1" ] && grep -qsxF "$1" "$INSTDESTDIR/$RSTXT"; } \
+		|| { [ -f "$INSTDESTDIR/${1}_off" ] && grep -qsxF "$1" "$INSTDESTDIR/${RSTXT}_off"; }
+}
+
+# Turn RESHADEDLLNAME 'auto' into the hook name of the game's graphics API and
+# save it, asking when the game's files don't tell.  The former default
+# 'dxgi.dll' counts as 'auto' until ReShade is installed under it.
+function setReShadeDllName {
+	local APIS PICK
+	if [ -n "$RESHADEDLLNAME" ] && [ "$RESHADEDLLNAME" != "auto" ] \
+		&& { [ "$RESHADEDLLNAME" != "$DXGI" ] || isReshadeDll "$DXGI"; }; then
+		return 0
+	fi
+	APIS="$(getGameGfxApis "$CHARCH")"
+	writelog "INFO" "${FUNCNAME[0]} - Graphics API hooks found for '$CHARCH': '${APIS//$'\n'/ }'"
+	if [ -n "$APIS" ] && [ "$(wc -l <<< "$APIS")" -eq 1 ]; then
+		PICK="$APIS"
+	else
+		# the newest of several is the likeliest
+		PICK="$(grep -x "$DXGI" <<< "$APIS" || head -n1 <<< "$APIS")"
+		PICK="$(askReShadeApi "$PICK")" || PICK=""
+		if [ -z "$PICK" ]; then
+			writelog "SKIP" "${FUNCNAME[0]} - No graphics API picked - not installing ${RESH}"
+			return 1
+		fi
+	fi
+	writelog "INFO" "${FUNCNAME[0]} - Installing ${RESH} as '$PICK'"
+	RESHADEDLLNAME="$PICK"
+	touch "$FUPDATE"
+	updateConfigEntry "RESHADEDLLNAME" "$PICK" "$STLGAMECFG"
 }
 
 function SHADSRC {
@@ -781,16 +853,13 @@ function installRSdll {
 # install reshade:
 function installReshade {
 	if [ "$USERESHADE" -eq 1 ]; then
-		prepareReshadeFiles
+		if ! prepareReshadeFiles; then
+			export USERESHADE=0
+			return
+		fi
 		setShadDestDir  # Have to use setShadDestDir because setShadDest will use ABSGAMEEXEPATH which is not Custom Command
 
 		INSTDESTDIR="$SHADDESTDIR"
-
-		# Default ReShade DLL name to use to dxgi.dll if no DLL name is provided
-		if [ -z "$RESHADEDLLNAME" ]; then
-			writelog "INFO" "${FUNCNAME[0]} - RESHADEDLLNAME is blank - Defaulting to '$DXGI'"
-			RESHADEDLLNAME="$DXGI"
-		fi
 
 		# checking for previous dll conficts between $RS_DX_DEST and $RS_D9_DEST
 		# note: modern ReShade uses "ReShade_exenamehere.log", and old versions use "dxgi.log" (if ReShade dll is named dxgi.dll). we support both names.
@@ -816,14 +885,20 @@ function installReshade {
 		getReShadeExeArch
 
 		if [ -d "$INSTDESTDIR" ]; then
+			# as the plugin of SpecialK it keeps its own names
+			if { [ "$USESPECIALK" -eq 0 ] || [ "$USERESHSPEKPLUGIN" -eq 0 ]; } && ! setReShadeDllName; then
+				export USERESHADE=0
+				return
+			fi
+
 			# Get ReShade DLL names from comma separated list -- User will probably mostly only pass one, but this will handle cases where they might want multiple (ex: d3d9, opengl32)
 			RSDLLNAMEARR=()  # Make sure the array of DLL names is always reset when installReshade is called, to avoid duplicate entries
-			mapfile -d "," -t -O "${#RSDLLNAMEARR[@]}" RSDLLNAMEARR < <(printf '%s' "$RESHADEDLLNAME")
+			mapfile -d "," -t RSDLLNAMEARR < <(printf '%s' "$RESHADEDLLNAME")
 
-			for CUSTRSDLL in "${RSDLLNAMEARR[@]}"; do
+			for RSDLLIDX in "${!RSDLLNAMEARR[@]}"; do
 				# Append extension if no extension in DLL
-				if ! [[ $CUSTRSDLL == *.* ]]; then
-					CUSTRSDLL="${CUSTRSDLL}.dll"
+				if [[ "${RSDLLNAMEARR[$RSDLLIDX]}" != *.* ]] && [ "${RSDLLNAMEARR[$RSDLLIDX]}" != "auto" ]; then
+					RSDLLNAMEARR[RSDLLIDX]+=".dll"
 				fi
 			done
 
@@ -868,8 +943,16 @@ function installReshade {
 					done
 				fi
 
+				# a ReShade DLL left under a name that is no longer wanted would load as a second instance
+				while read -r OLDRSDLL; do
+					if [ -n "$OLDRSDLL" ] && ! printf '%s\n' "${RSDLLNAMEARR[@]}" | grep -qxF "$OLDRSDLL" \
+						&& grep -aqs "$RESH" "$INSTDESTDIR/$OLDRSDLL"; then
+						writelog "INFO" "${FUNCNAME[0]} - Removing ${RESH} DLL '$INSTDESTDIR/$OLDRSDLL', as its name is no longer used"
+						rm "$INSTDESTDIR/$OLDRSDLL"
+					fi
+				done < <(cat "$INSTDESTDIR/$RSTXT" 2>/dev/null)
+
 				# actual ReShade DLL name (either d3d9/d3d11/dxgi, or a custom user selected name)
-				# notiShow "$NOTY_RESHADEINSTALLING"
 				for CUSTRSDLL in "${RSDLLNAMEARR[@]}"; do
 					installRSdll "$CUSTRSDLL" "0" "$RSARCHDLL"
 				done
@@ -878,16 +961,12 @@ function installReshade {
 				# NOTE 25/08/23: *Is* it still required?
 				installd3d47dll "$RSD3D47DLL" "$INSTDESTDIR"
 
-				# Rewrite the ReShade TXT file to ensure it only has our installed ReShade DLLs
-				if [ -f "$RSTXT" ]; then
-					rm "$RSTXT"
-				fi
-
-				# Add d3dcompiler_47 and custom ReShade DLL names, removing any non-ReShade DLLs (ensures previously entered DLL names get removed and not incorrectly tracked as ReShade DLLs)
-				# appendToRSTXT "$D3D47"
+				# only what is installed is tracked
+				rm -f "$INSTDESTDIR/$RSTXT"
 				for CUSTRSDLL in "${RSDLLNAMEARR[@]}"; do
-					writelog "INFO" "${FUNCNAME[0]} - Writing '$CUSTRSDLL' to '$RSTXT'"
-					appendToRSTXT "$CUSTRSDLL"
+					if [ -f "$INSTDESTDIR/$CUSTRSDLL" ]; then
+						appendToRSTXT "$CUSTRSDLL"
+					fi
 				done
 			else
 				if [ "$USERESHADE" -eq 1 ] && [ "$USESPECIALK" -eq 1 ]; then

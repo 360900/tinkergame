@@ -293,7 +293,7 @@ function setDefaultCfgValues {
 		if [ -z "$CUSTOMCMDRESHADE" ]; then		CUSTOMCMDRESHADE="0"; fi
 		if [ -z "$RESHADEUPDATE" ]; then		RESHADEUPDATE="0"; fi
 		if [ -z "$CREATERESHINI" ]; then		CREATERESHINI="1"; fi
-		if [ -z "$RESHADEDLLNAME" ]; then		RESHADEDLLNAME="$DXGI"; fi
+		if [ -z "$RESHADEDLLNAME" ]; then		RESHADEDLLNAME="auto"; fi
 		if [ -z "$RSOVRD" ]; then		RSOVRD="0"; fi
 		if [ -z "$RSOVRVERS" ]; then		RSOVRVERS="$RSVERS"; fi
 		if [ -z "$CHOOSESHADERS" ]; then		CHOOSESHADERS="0"; fi
