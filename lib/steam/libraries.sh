@@ -424,9 +424,9 @@ function dlProgressWindow {
 function dlFetch {
 	if [ "${DLTOOL:-}" == "curl" ]; then
 		if [ -n "${3:-}" ]; then
-			curl -fL -# "$1" -o "$2"
+			"$CURL" -fL -# "$1" -o "$2"
 		else
-			curl -fsSL "$1" -o "$2"
+			"$CURL" -fsSL "$1" -o "$2"
 		fi
 	elif [ -n "${3:-}" ]; then
 		"$WGET" -q --show-progress --progress=bar:force:noscroll "$1" -O "$2"

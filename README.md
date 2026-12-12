@@ -58,13 +58,13 @@ page with the F1 key.
 
 ### Dependencies
 
-TinkerGame needs Bash, Make, YAD 7.2 or newer, Git, Wget, Tar, Unzip, `jq`,
+TinkerGame needs Bash, Make, YAD 7.2 or newer, Git, Wget, curl, Tar, Unzip, `jq`,
 `xxd`, `xprop`, `xrandr`, `xwininfo`, and `switcheroo-control`.
 
 Arch:
 
 ```sh
-sudo pacman -S bash make yad git wget tar unzip jq xxd xorg-xprop xorg-xrandr xorg-xwininfo switcheroo-control
+sudo pacman -S bash make yad git wget curl tar unzip jq xxd xorg-xprop xorg-xrandr xorg-xwininfo switcheroo-control
 ```
 
 Fedora:
@@ -73,16 +73,18 @@ Fedora:
 sudo dnf install bash make yad git wget tar unzip jq xxd xprop xrandr xwininfo switcheroo-control
 ```
 
+Fedora always has curl, as rpm depends on it.
+
 Debian/Ubuntu:
 
 ```sh
-sudo apt install bash make git wget tar unzip jq xxd x11-xserver-utils x11-utils switcheroo-control
+sudo apt install bash make git wget curl tar unzip jq xxd x11-xserver-utils x11-utils switcheroo-control
 ```
 
 openSUSE:
 
 ```sh
-sudo zypper install bash make git wget tar unzip jq xxd xprop xrandr xwininfo switcheroo-control
+sudo zypper install bash make git wget curl tar unzip jq xxd xprop xrandr xwininfo switcheroo-control
 ```
 
 Debian, Ubuntu, and openSUSE do not ship YAD 7.2 or newer. After installing

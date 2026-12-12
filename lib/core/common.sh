@@ -28,6 +28,7 @@ ONSTEAMDECK=0
 
 ### internal dependencies ###
 #STARTINTDEPS
+CURL="curl"
 GIT="git"
 PGREP="pgrep"
 PIDOF="pidof"

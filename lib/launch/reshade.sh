@@ -90,8 +90,8 @@ function dlReShade {
 	DLDST="$RESHADESRCDIR/${RSSU}_${DLVERS}.exe"
 	mkProjDir "$RESHADESRCDIR"
 	# reshade.me turns wget away
-	if ! command -v curl >/dev/null; then
-		writelog "ERROR" "${FUNCNAME[0]} - 'curl' is required to download ${RESH}"
+	if ! command -v "$CURL" >/dev/null; then
+		writelog "ERROR" "${FUNCNAME[0]} - '$CURL' is required to download ${RESH}"
 		return 127
 	fi
 	DLTOOL=curl dlCheck "$RESHADEDLURL/${RSSU}_${DLVERS}.exe" "$DLDST" "X" "Downloading $RSSU" || return 1
