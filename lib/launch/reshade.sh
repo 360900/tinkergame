@@ -5,22 +5,13 @@
 #  cross-module references are invisible to per-file analysis)
 # TinkerGame library module -- sourced by the "tinkergame" entry point. Do not execute directly.
 
+# $1: 32 or 64
 function dld3d47 {
-	function dld3d4732 {
-		dlCheck "$DL_D3D47_32" "$D3D47DLDIR/${D3D47//.dll/.zip}" "X" "Downloading '$D3D47_32' into '$D3D47DLDIR'"
-		find "$DLDST" -size 0 -delete
-		"$UNZIP" "$DLDST" -d "$D3D47DLDIR" 2>/dev/null
-		mv "$D3D47DLDIR/$D3D47" "$D3D47DLDIR/$D3D47_32" 2>/dev/null
-	}
-
-	function dld3d4764 {
-		if [ ! -f "$D3D47DLDIR/$D3D47_64" ]; then
-			dlCheck "$DL_D3D47_64" "$D3D47DLDIR/$D3D47_64" "X" "Downloading '$D3D47_64' into '$D3D47DLDIR'"
-			find "$D3D47DLDIR/$D3D47_64" -size 0 -delete
-		fi
-	}
+	local DLL="D3D47_$1" URL="DL_D3D47_$1"
 	mkProjDir "$D3D47DLDIR"
-	dld3d47"$1"
+	if [ ! -s "$D3D47DLDIR/${!DLL}" ]; then
+		dlCheck "${!URL}" "$D3D47DLDIR/${!DLL}" "X" "Downloading '${!DLL}' into '$D3D47DLDIR'"
+	fi
 }
 
 function installd3d47dll {
@@ -142,7 +133,7 @@ function prepareReshadeFiles {
 	overrideReShadeVersion
 	if [ "$DOWNLOAD_RESHADE" -eq 1 ]; then
 	writelog "INFO" "${FUNCNAME[0]} - DOWNLOAD_RESHADE enabled"
-		if [ ! -f "$D3D47DLDIR/$D3D47_32" ]; then dd
+		if [ ! -f "$D3D47DLDIR/$D3D47_32" ]; then
 			writelog "404" "${FUNCNAME[0]} - '$D3D47DLDIR/$D3D47_32' missing - downloading"
 
 			if [ ! -d "$RESHADESRCDIR" ]; then

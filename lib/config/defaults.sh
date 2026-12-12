@@ -20,7 +20,7 @@ function setDefaultCfgValues {
 		if [ -z "$CW_LUTRIS" ]; then		CW_LUTRIS="$GHURL/lutris/wine/releases"; fi
 		if [ -z "$CW_WINEGE" ]; then		CW_WINEGE="$GHURL/GloriousEggroll/wine-ge-custom/releases"; fi
 		if [ -z "$DL_D3D47_64" ]; then		DL_D3D47_64="https://lutris.net/files/tools/dll/$D3D47"; fi
-		if [ -z "$DL_D3D47_32" ]; then		DL_D3D47_32="http://dege.freeweb.hu/dgVoodoo2/bin/D3DCompiler_47.zip"; fi
+		if [ -z "$DL_D3D47_32" ]; then		DL_D3D47_32="https://raw.githubusercontent.com/mozilla/fxc2/master/dll/${D3D47%.*}_32.dll"; fi
 		if [ -z "$DXVKURL" ]; then		DXVKURL="$GHURL/doitsujin/dxvk"; fi
 		if [ -z "$RESHADEDLURL" ]; then		RESHADEDLURL="https://reshade.me/downloads"; fi
 		if [ -z "$RESHADEPROJURL" ]; then		RESHADEPROJURL="https://github.com/crosire/reshade"; fi

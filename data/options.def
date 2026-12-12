@@ -20,7 +20,7 @@ url	CW_KRON4EK	$GHURL/Kron4ek/Wine-Builds/releases	Wine Kron4ek URL
 url	CW_LUTRIS	$GHURL/lutris/wine/releases	Lutris Wine URL
 url	CW_WINEGE	$GHURL/GloriousEggroll/wine-ge-custom/releases	Wine-GE URL
 url	DL_D3D47_64	https://lutris.net/files/tools/dll/$D3D47	d3d47 64bit DL URL 
-url	DL_D3D47_32	http://dege.freeweb.hu/dgVoodoo2/bin/D3DCompiler_47.zip	d3d47 32bit DL URL
+url	DL_D3D47_32	https://raw.githubusercontent.com/mozilla/fxc2/master/dll/${D3D47%.*}_32.dll	d3d47 32bit DL URL
 url	DXVKURL	$GHURL/doitsujin/dxvk	Dxvk Project URL
 url	RESHADEDLURL	https://reshade.me/downloads	${RESH} DL URL
 url	RESHADEPROJURL	https://github.com/crosire/reshade	${RESH} Project URL

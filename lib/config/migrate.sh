@@ -114,6 +114,14 @@ function migrateCfgOption {
 			sed -i '/^PROJECTPAGE=/d' "$STLURLCFG"
 			PROJECTPAGE="${PPW%/wiki}"
 		fi
+
+		# the dgVoodoo zip of the 32bit d3dcompiler_47 is gone: back to the default
+		if [[ "$DL_D3D47_32" == *dege.freeweb.hu* ]]; then
+			writelog "INFO" "${FUNCNAME[0]} - Replacing the dead 'DL_D3D47_32' in '$STLURLCFG'"
+			unset DL_D3D47_32
+			setDefaultCfgValues url
+			sed -i "s|^DL_D3D47_32=.*|DL_D3D47_32=\"$DL_D3D47_32\"|" "$STLURLCFG"
+		fi
 	fi
 }
 
