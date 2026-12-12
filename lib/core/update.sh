@@ -97,37 +97,75 @@ function tgSkipped {
 	[ "$1" == "$(head -n1 "$TGSKIPFILE" 2>/dev/null)" ]
 }
 
-# At most once a day, ask GitHub for the newest TinkerGame release and
-# notify when it is newer than the running version.
+# Asks GitHub for the newest TinkerGame release and notifies once when it is
+# newer than the running version. Reads the latest-release redirect: the API
+# allows 60 requests an hour per IP, shared with Proton downloads and other apps.
 function checkTgUpdate {
 	local TGLATEST
 	[ "$CHECKTGUPDATE" == "1" ] || return 0
-	if [ -f "$TGLATESTFILE" ] && ! test "$(find "$TGLATESTFILE" -mmin +1440)"; then
-		writelog "SKIP" "${FUNCNAME[0]} - Checked for a new $PROGNAME release less than a day ago"
+	# wget prints the redirect target, wget2 the URL of every response
+	TGLATEST="$("$WGET" --spider --timeout=10 "$PROJECTPAGE/releases/latest" 2>&1 | grep -o "$PROJECTPAGE/releases/tag/[^] ]*" | head -n1)"
+	TGLATEST="${TGLATEST##*/}"
+	# it ends up in URLs, file names and dialog markup
+	if [[ ! "$TGLATEST" =~ ^v[0-9][0-9A-Za-z.-]*$ ]]; then
+		writelog "SKIP" "${FUNCNAME[0]} - Could not find the newest $PROGNAME release"
 		return 0
 	fi
 
-	mkProjDir "${TGLATESTFILE%/*}"
-	TGLATEST="$("$WGET" -q --timeout=10 "${AGHURL}/repos/${PROJECTPAGE#"$GHURL/"}/releases/latest" -O - 2>/dev/null | grep -o '"tag_name": *"[^"]*"' | head -n1 | cut -d '"' -f4)"
-	# it ends up in URLs, file names and dialog markup
-	[[ "$TGLATEST" =~ ^v[0-9][0-9A-Za-z.-]*$ ]] || TGLATEST=""
-	# an empty file still counts as today's check, so being offline costs no time on every launch
-	printf '%s\n' "$TGLATEST" > "$TGLATESTFILE"
-
-	if [ -n "$TGLATEST" ] && tgVersionNewer "$TGLATEST" "$PROGVERS" && ! tgSkipped "$TGLATEST"; then
+	if tgVersionNewer "$TGLATEST" "$PROGVERS" && ! tgSkipped "$TGLATEST"; then
 		writelog "INFO" "${FUNCNAME[0]} - $PROGNAME $TGLATEST is available, running $PROGVERS"
-		notiShow "$(strFix "$NOTY_TGUPDATE" "$PROGNAME" "$TGLATEST")"
+		if [ "$TGLATEST" != "$(head -n1 "$TGLATESTFILE" 2>/dev/null)" ]; then notiShow "$(strFix "$NOTY_TGUPDATE" "$PROGNAME" "$TGLATEST")"; fi
 	else
 		writelog "INFO" "${FUNCNAME[0]} - No newer $PROGNAME release than $PROGVERS found"
 	fi
+	mkProjDir "${TGLATESTFILE%/*}"
+	printf '%s\n' "$TGLATEST" > "$TGLATESTFILE"
+}
+
+# Runs checkTgUpdate in the background, once per run.
+function checkTgUpdateOnce {
+	[ -z "$TGUPCHECKED" ] || return 0
+	TGUPCHECKED=1
+	checkTgUpdate &
+}
+
+# Prints the app that installed the TinkerGame copy in $1, if one did.
+function tgManagedBy {
+	if [ -f "$1/.protonplus" ]; then
+		echo "ProtonPlus"
+	elif [ -f "$1/VERSION.txt" ]; then
+		echo "ProtonUp-Qt"
+	else
+		return 1
+	fi
+}
+
+# Sets TGMGRCMD to the command that opens app $1, if it is installed.
+function tgMgrCmd {
+	local BIN ID
+	case "$1" in
+		ProtonPlus) BIN="protonplus" ID="com.vysp3r.ProtonPlus" ;;
+		ProtonUp-Qt) BIN="protonup-qt" ID="net.davidotek.pupgui2" ;;
+		*) return 1 ;;
+	esac
+	TGMGRCMD=()
+	if command -v "$BIN" >/dev/null; then
+		TGMGRCMD=("$BIN")
+	elif command -v flatpak >/dev/null && LD_LIBRARY_PATH="" flatpak info "$ID" &>/dev/null; then
+		TGMGRCMD=(flatpak run "$ID")
+	fi
+	[ "${#TGMGRCMD[@]}" -gt 0 ]
 }
 
 # Sets TGUPMETHOD to how this copy was installed (git, pacman, user or root)
-# and TGUPDIR to its checkout or prefix. Fails when TinkerGame can't update it.
+# and TGUPDIR to its checkout or prefix, or TGUPMGR to the app that installed
+# it. Fails when TinkerGame can't update it.
 function tgInstallMethod {
 	TGUPMETHOD=""
 	TGUPDIR="${TG_LIBDIR%/lib}"
-	if [ -d "$TGUPDIR/.git" ]; then
+	if TGUPMGR="$(tgManagedBy "$TGUPDIR")"; then
+		: # updating is up to that app
+	elif [ -d "$TGUPDIR/.git" ]; then
 		TGUPMETHOD="git"
 	elif command -v pacman >/dev/null && pacman -Qqo "$TG_ENTRYPOINT" &>/dev/null; then
 		command -v makepkg >/dev/null && command -v pkexec >/dev/null && TGUPMETHOD="pacman"
@@ -141,7 +179,7 @@ function tgInstallMethod {
 			TGUPMETHOD="root"
 		fi
 	fi
-	writelog "INFO" "${FUNCNAME[0]} - Install method '${TGUPMETHOD:-none}' in '$TGUPDIR'"
+	writelog "INFO" "${FUNCNAME[0]} - Install method '${TGUPMETHOD:-${TGUPMGR:-none}}' in '$TGUPDIR'"
 	[ -n "$TGUPMETHOD" ]
 }
 

@@ -13,7 +13,6 @@ setup() {
 	STLRAWENTRIES="$STLSHM/rawentries.txt"
 	STLSETENTRIES="$STLSHM/setentries.txt"
 	STLSETENTRIESREQ="$STLSHM/setentries-req.txt"
-	DGPUSTATE="$STLSHM/dgpu.txt"
 	DRMSYSDIR="$BATS_TEST_TMPDIR/drm"
 	mkdir -p "$DRMSYSDIR"
 	MTEMP="$STLSHM/menutemp"

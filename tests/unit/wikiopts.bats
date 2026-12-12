@@ -18,5 +18,6 @@ setup() {
 
 @test "gen-wiki-options: every row has five cells and no unexpanded description" {
 	run "$TG_ROOT/tools/gen-wiki-options.sh"
+	[ "$status" -eq 0 ]
 	! grep '^| `' <<< "$output" | awk -F ' \\| ' 'NF != 5 || $5 ~ /\$DESC_/' | grep .
 }

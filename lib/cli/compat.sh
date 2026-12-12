@@ -5,6 +5,13 @@
 #  cross-module references are invisible to per-file analysis)
 # TinkerGame library module -- sourced by the "tinkergame" entry point. Do not execute directly.
 
+# Succeeds when $SCTS holds a full TinkerGame copy instead of a symlink: the
+# app that installed it (ProtonPlus, ProtonUp-Qt) owns it, so leave it alone.
+function compatManaged {
+	[ -f "$SCTS/$PROGCMD" ] && [ ! -L "$SCTS/$PROGCMD" ] || return 1
+	writelog "SKIP" "${FUNCNAME[1]} - '$SCTS' is a copy installed by $(tgManagedBy "$SCTS" || echo "another app"), manage it there" "E"
+}
+
 function CompatTool {
 
 	SCTS="$STEAMCOMPATOOLS/$PROGNAME"
@@ -85,6 +92,9 @@ function CompatTool {
 					writelog "ERROR" "${FUNCNAME[0]} - Failed to create the symlink '$SCTS/$PROGCMD' - check your write priviledges on '$SCTS'"
 					return 1
 				fi
+			elif compatManaged; then
+				[ "$SCTS/$PROGCMD" -ef "$STLBIN" ]
+				return
 			else
 				writelog "INFO" "${FUNCNAME[0]} - '$SCTS' already exists - checking if '$PROGCMD' symlink needs to be updated"
 				if [ "$(readlink "$SCTS/$PROGCMD")" == "$(realpath "$STLBIN")" ]; then
@@ -110,6 +120,7 @@ function CompatTool {
 			writelog "SKIP" "${FUNCNAME[0]} - Selected '$1' but '$SCTS' doesn't exist"
 			return
 		fi
+		compatManaged && return 1
 
 		rm "$SCTS/$PROGCMD" 2>/dev/null
 		# *.vdf is usually 'compatibilitytool.vdf', *.txt is usually 'VERSION.txt' created by ProtonUp-Qt

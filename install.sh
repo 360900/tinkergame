@@ -36,6 +36,10 @@ die() {
 	exit 1
 }
 
+asRoot() {
+	if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
+}
+
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--user) MODE="user" ;;
@@ -50,7 +54,6 @@ done
 command -v make >/dev/null 2>&1 || die "'make' is required but was not found"
 test -f Makefile || die "run this script from a TinkerGame checkout (Makefile not found)"
 command -v yad >/dev/null 2>&1 || printf '%s\n' "note: 'yad' was not found - TinkerGame needs it at runtime"
-command -v switcherooctl >/dev/null 2>&1 || printf '%s\n' "note: 'switcherooctl' (switcheroo-control) was not found - TinkerGame needs it to find the dedicated GPU"
 
 if [ -z "$MODE" ]; then
 	printf '%s\n' "" "Where should TinkerGame be installed?" \
@@ -76,11 +79,7 @@ case "$MODE" in
 		;;
 	system)
 		echo "Installing TinkerGame system-wide to '/usr'"
-		if [ "$(id -u)" -eq 0 ]; then
-			make install
-		else
-			sudo make install
-		fi
+		asRoot make install
 		BINDIR="/usr/bin"
 		;;
 	prefix)
@@ -104,6 +103,37 @@ if [ -e "$BINDIR/tinkergame-uninstall" ]; then
 	else
 		echo "note: could not remove the legacy '$BINDIR/tinkergame-uninstall' - remove it with sudo"
 	fi
+fi
+
+# switcheroo-control, or cardwire in its place, finds the dedicated GPU, but only while its service runs
+. lib/core/switcheroo.sh
+CARDS="$(find /sys/class/drm -maxdepth 1 -name 'card[0-9]*' ! -name 'card*-*' 2>/dev/null | wc -l)"
+SWCMD="systemctl enable --now switcheroo-control.service"
+SWASK=""
+if [ "$CARDS" -lt 2 ] || [ -n "$(switcherooList)" ]; then
+	:
+elif command -v cardwire >/dev/null 2>&1; then
+	echo "note: cardwire's service is off, so TinkerGame can't switch to the dedicated GPU. To start it: sudo systemctl enable --now cardwired"
+elif ! switcherooInstalled; then
+	if [ -d /run/systemd/system ] && PKG="$(switcherooInstallCmd)"; then
+		SWCMD="$PKG && $SWCMD"
+		SWASK="Found $CARDS GPUs, but switcheroo-control is not installed. Install it to switch to the dedicated GPU?"
+	else
+		echo "note: switcheroo-control is not installed, so TinkerGame can't switch to the dedicated GPU"
+	fi
+elif [ -d /run/systemd/system ]; then
+	SWASK="Found $CARDS GPUs, but the switcheroo-control service is off. Enable it to switch to the dedicated GPU?"
+fi
+if [ -n "$SWASK" ]; then
+	REPLY="n"
+	if [ -t 0 ]; then
+		printf '\n%s [Y/n] ' "$SWASK"
+		read -r REPLY || REPLY="n"
+	fi
+	case "${REPLY:-y}" in
+		[Yy]*) asRoot sh -c "$SWCMD" || echo "note: could not set up switcheroo-control" ;;
+		*) echo "note: to switch to the dedicated GPU, run: sudo sh -c '$SWCMD'" ;;
+	esac
 fi
 
 echo ""

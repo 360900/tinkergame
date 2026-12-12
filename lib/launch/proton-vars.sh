@@ -142,28 +142,18 @@ function needNewProton {
 		writelog "INFO" "${FUNCNAME[0]} - No Proton Version was found - opening a requester to choose from one"
 		createProtonList
 
-		# preselect the wanted Proton only if it is actually installed, else the first available one
-		PRESELPROTON="${PROTYADLIST%%!*}"
-		if [ -n "$USEPROTON" ] && [ -f "$(getProtPathFromCSV "$USEPROTON")" ]; then
-			PRESELPROTON="${USEPROTON/#-/ -}"
-		fi
-
-		PICKRC=0
-		PICKPROTON="$("$YAD" --f1-action="$F1ACTION" --window-icon="$STLICON" --center "${WINDECO[@]}" --form --scroll --separator="\n" --quoted-output \
+		# installed versions only, so any pick resolves
+		PICKPROTON="$("$YAD" --f1-action="$F1ACTION" --window-icon="$STLICON" --center "${WINDECO[@]}" --form --scroll --separator="\n" \
 		--text="$(spanFont "$GUI_NEEDNEWPROTON" "H")" \
-		--field="$GUI_NEEDNEWPROTON2":CB "$(cleanDropDown "$PRESELPROTON" "$PROTYADLIST")" \
-		--title="$TITLE" "$GEOM")" || PICKRC=$?
-		# --quoted-output wraps the value in single quotes
-		PICKPROTON="${PICKPROTON//\'/}"
+		--field="$GUI_NEEDNEWPROTON2":CB "$PROTYADLIST" \
+		--title="$TITLE" "$GEOM")" || PICKPROTON=""
 
-		if [ "$PICKRC" -ne 0 ]; then
-			writelog "INFO" "${FUNCNAME[0]} - Proton selection was cancelled"
-		elif [ -n "$PICKPROTON" ] && [ -f "$(getProtPathFromCSV "$PICKPROTON")" ]; then
+		if [ -n "$PICKPROTON" ] && [ -f "$(getProtPathFromCSV "$PICKPROTON")" ]; then
 			writelog "INFO" "${FUNCNAME[0]} - Selected Proton Version '$PICKPROTON'"
 			setNewProtVars "$(getProtPathFromCSV "$PICKPROTON")"
 		else
-			writelog "INFO" "${FUNCNAME[0]} - No valid Proton Version '$PICKPROTON' was selected - try again"
-			"${FUNCNAME[0]}"
+			writelog "INFO" "${FUNCNAME[0]} - No valid Proton Version '$PICKPROTON' was selected - using the newest official one"
+			setNOP
 		fi
 	fi
 }
