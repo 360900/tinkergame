@@ -961,7 +961,11 @@ function chooseWinetricks {
 			MAXAGE=1440
 
 			if [ ! -f "$DLWT" ] || [ ! -f "$WTDLLAST" ] || test "$(find "$WTDLLAST" -mmin +"$MAXAGE")"; then
-				gitUpdate "$WTDLDIR" "$WINETRICKSURL"
+				if [ -d "$WTDLDIR/.git" ]; then
+					gitUpdate "$WTDLDIR" "$WINETRICKSURL"
+				else
+					StatusWindow "$(strFix "$NOTY_DLCUSTOMPROTON" "Winetricks")" gitUpdate "DownloadWinetricksStatus" "$WTDLDIR" "$WINETRICKSURL" --depth=1
+				fi
 				echo "$(date) - ${FUNCNAME[0]}" > "$WTDLLAST"
 			fi
 
