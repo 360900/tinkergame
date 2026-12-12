@@ -201,39 +201,98 @@ function OpenWiki {
 
 export -f OpenWiki
 
-# Plain text window shown by StatusWindow while its command runs.  Uses
-# StatusWindow's locals (STATUSWINTITLE, STATUSWINTEXT, STATUSWINPID), so it
-# must only be called from inside a StatusWindow.
-function openStatusText {
-	# --no-markup keeps '&' and friends in game/tool names from breaking
-	# pango parsing.  Sized to its content like dlProgress' bar window, so
-	# swapping between the two does not resize the window.
-	"$YAD" --window-icon="$STLICON" --title="$STATUSWINTITLE" --on-top --no-markup --no-buttons --center \
-		--width=500 --fixed --borders=16 --text="$STATUSWINTEXT..." "${WINDECO[@]}" &
-	STATUSWINPID="$!"
+# yad arguments of a StatusWindow's bar window in STATUSBARARGS, $@ being its
+# bar options.  Uses StatusWindow's locals (STATUSWIN*) like the functions
+# below, so they must only be called from inside a StatusWindow.
+function setStatusBarArgs {
+	local BARTEXT="$STATUSWINTEXT"
+	# markup is needed for the small spacer line between text and bar, so
+	# escape the status text instead of using --no-markup
+	# '\&': a bare '&' in the replacement inserts the match (bash 5.2)
+	BARTEXT="${BARTEXT//&/\&amp;}"
+	BARTEXT="${BARTEXT//</\&lt;}"
+	BARTEXT="${BARTEXT//>/\&gt;}"
+	# sized to its content: the saved window geometry leaves empty space
+	# below the bar
+	STATUSBARARGS=( --window-icon="$STLICON" --title="$STATUSWINTITLE" --on-top --no-buttons --center \
+		--width=500 --fixed --borders=16 --progress "$@" \
+		--text="$BARTEXT..."$'\n'"<span size='x-small'> </span>" "${WINDECO[@]}" )
 }
 
-function closeStatusText {
+# The window of a running StatusWindow: its text over a bar that keeps moving
+# ($1 = pulse) or shows the percentage statusProgress reports ($1 = percent).
+function openStatusBar {
+	local -a STATUSBARARGS
+	closeStatusBar
+	if [ "$1" == "pulse" ]; then
+		setStatusBarArgs --pulsate
+	else
+		setStatusBarArgs
+	fi
+	exec {STATUSWINFD}> >(exec "$YAD" "${STATUSBARARGS[@]}")
+	STATUSWINPID="$!"
+	STATUSWINMODE="$1"
+	if [ "$1" == "pulse" ]; then
+		# a pulsating yad bar only moves when it reads a line
+		( while printf 'pulse\n'; do sleep 0.1; done ) >&"$STATUSWINFD" 2>/dev/null &
+		STATUSWINTICK="$!"
+	fi
+}
+
+function closeStatusBar {
+	if [ -n "${STATUSWINTICK:-}" ]; then
+		kill "$STATUSWINTICK" 2>/dev/null || :
+		wait "$STATUSWINTICK" 2>/dev/null || :
+	fi
+	if [ -n "${STATUSWINFD:-}" ]; then
+		exec {STATUSWINFD}>&-
+	fi
 	if [ -n "${STATUSWINPID:-}" ]; then
 		kill "$STATUSWINPID" 2>/dev/null || :
 		wait "$STATUSWINPID" 2>/dev/null || :
 	fi
-	STATUSWINPID=""
+	STATUSWINTICK="" STATUSWINFD="" STATUSWINPID="" STATUSWINMODE=""
+}
+
+# Progress of the running StatusWindow task: $1 is a percentage, or "pulse"
+# when the next part can't be measured, $2 the text shown in the bar.  Does
+# nothing outside a StatusWindow and in its subshells, which can't swap the
+# window.
+function statusProgress {
+	local MODE="percent"
+	if [ "${STATUSWINSHELL:-}" != "$BASHPID" ]; then
+		return 0
+	fi
+	if [ "$1" == "pulse" ]; then
+		MODE="pulse"
+	fi
+	if [ "$STATUSWINMODE" != "$MODE" ]; then
+		openStatusBar "$MODE"
+	fi
+	# in a subshell: a write to a closed window must not end this shell
+	# with SIGPIPE
+	(
+		if [ "$MODE" == "percent" ]; then
+			printf '%s\n' "$1"
+		fi
+		printf '# %s\n' "${2:-}"
+	) >&"$STATUSWINFD" 2>/dev/null || :
 }
 
 function StatusWindow {
 	local TITLE="${PROGNAME}-$3"
 	local RUNFUNC="$2" STATUSRC=0
-	# read by openStatusText and by dlCheck, which swaps the text window for a
-	# progress bar while it downloads
-	local STATUSWINTITLE="$TITLE" STATUSWINTEXT="$1" STATUSWINPID="" STATUSWINSHELL="$BASHPID"
+	# read by the window functions above and by dlCheck, which shows the
+	# download percentage
+	local STATUSWINTITLE="$TITLE" STATUSWINTEXT="$1" STATUSWINSHELL="$BASHPID"
+	local STATUSWINPID="" STATUSWINFD="" STATUSWINTICK="" STATUSWINMODE=""
 	pollWinRes "$TITLE"
 	writelog "INFO" "${FUNCNAME[0]} - for '$1'"
 
-	# The task must stay visible: show the status text while the command runs
-	# and close it again when the command returns, so long downloads/installs
-	# are not mistaken for a freeze.
-	openStatusText
+	# The task must stay visible: show a moving bar while the command runs and
+	# close it again when the command returns, so long downloads/installs are
+	# not mistaken for a freeze.
+	openStatusBar pulse
 
 	if [ "$#" -gt 3 ]; then
 		# New callers pass the command and its arguments separately.
@@ -245,7 +304,7 @@ function StatusWindow {
 		$RUNFUNC || STATUSRC=$?
 	fi
 
-	closeStatusText
+	closeStatusBar
 
 	return "$STATUSRC"
 }
@@ -311,33 +370,23 @@ function dlProgressBarInput {
 	return 0
 }
 
-# Swap StatusWindow's text window for the bar once wget reports its first
-# update: a normal bar for a known size, a pulsating one otherwise.  Closing
+# Swap StatusWindow's moving bar for the download's once wget reports its first
+# update: a percentage bar for a known size, a pulsating one otherwise.  Closing
 # the bar cancels the download by killing the wget whose pid is in $1, and
 # marks that file for dlProgress.
 function dlProgressWindow {
-	local DLPIDFILE="$1" FIRST BARTEXT="$STATUSWINTEXT" YADRC=0
-	local -a BARMODE=(--progress)
-	# no update at all (wget failed early): keep the text window
+	local DLPIDFILE="$1" FIRST YADRC=0
+	local -a STATUSBARARGS BARMODE=()
+	# no update at all (wget failed early): keep the moving bar
 	IFS= read -r FIRST || return 0
 	if [ "$FIRST" == "pulse" ]; then
-		BARMODE+=(--pulsate)
+		BARMODE=(--pulsate)
 	fi
-	closeStatusText
-	# markup is needed for the small spacer line between text and bar, so
-	# escape the status text instead of using --no-markup
-	# '\&': a bare '&' in the replacement inserts the match (bash 5.2)
-	BARTEXT="${BARTEXT//&/\&amp;}"
-	BARTEXT="${BARTEXT//</\&lt;}"
-	BARTEXT="${BARTEXT//>/\&gt;}"
-	# sized to its content like the text window: the saved window geometry
-	# leaves empty space below the bar
+	closeStatusBar
+	setStatusBarArgs "${BARMODE[@]}" --auto-close
 	# a process substitution, not a pipe: closing the bar must not wait for
 	# the next update to reach the filter
-	"$YAD" --window-icon="$STLICON" --title="$STATUSWINTITLE" --on-top --no-buttons --center \
-		--width=500 --fixed --borders=16 "${BARMODE[@]}" --auto-close \
-		--text="$BARTEXT..."$'\n'"<span size='x-small'> </span>" "${WINDECO[@]}" \
-		< <(dlProgressBarInput "$FIRST" "${BARMODE[@]}") || YADRC=$?
+	"$YAD" "${STATUSBARARGS[@]}" < <(dlProgressBarInput "$FIRST" "${BARMODE[@]}") || YADRC=$?
 	# auto-close and end of input exit 0, Esc and the close button 252.  The
 	# bar has no buttons, so any other status is yad failing, which must not
 	# take the download with it
@@ -351,7 +400,7 @@ function dlProgressWindow {
 	return 0
 }
 
-# Download with a progress bar in place of StatusWindow's text window.  Sets
+# Download with its own bar in place of StatusWindow's moving one.  Sets
 # dlCheck's DLCANCELLED when the bar was closed.
 function dlProgress {
 	local DLSRC="$1" DLDST="$2" DLRC DLPIDFILE
@@ -366,10 +415,9 @@ function dlProgress {
 		DLCANCELLED=1
 	fi
 	rm -f -- "$DLPIDFILE"
-	# back to the text window for whatever the task does after the download;
-	# dlProgressWindow closed it in a subshell, or never opened the bar
-	closeStatusText
-	openStatusText
+	# back to the moving bar for whatever the task does after the download,
+	# unless dlProgressWindow never swapped it for its own
+	kill -0 "$STATUSWINPID" 2>/dev/null || openStatusBar pulse
 	return "$DLRC"
 }
 
@@ -458,8 +506,8 @@ function dlCheck {
 	if [ "$DLTITLE" != "$NON" ]; then
 		writelog "INFO" "${FUNCNAME[0]} - $DLTITLE"
 		notiShow "$(strFix "$NOTY_DLCUSTOMPROTON" "$DLDST")" "S"
-		# a bar only inside a StatusWindow of this very shell: from a subshell
-		# the reopened text window would outlive the StatusWindow
+		# a download bar only inside a StatusWindow of this very shell: from a
+		# subshell the reopened moving bar would outlive the StatusWindow
 		if [ "${STATUSWINSHELL:-}" == "$BASHPID" ] && "$WGET" --help 2>/dev/null | grep -q -- "--show-progress"; then
 			writelog "INFO" "${FUNCNAME[0]} - '$WGET -q --show-progress $DLSRC -O $DLDST'"
 			dlProgress "$DLSRC" "$DLTMP" || DLRC=$?

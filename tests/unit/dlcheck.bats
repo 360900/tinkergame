@@ -133,8 +133,8 @@ setup() {
 	[ "$(cat "$DLCHECK_DEST")" = 'downloaded content' ]
 }
 
-# Progress bar: dlCheck swaps StatusWindow's text window for a yad --progress
-# window fed from wget's --show-progress output (issue #3).
+# Progress bar: dlCheck swaps StatusWindow's moving bar for a percentage bar
+# fed from wget's --show-progress output (issue #3).
 
 @test "dlProgressFeed: turns wget progress output into yad progress input" {
 	# captured from GNU Wget 1.25 with --show-progress --progress=bar:force:noscroll
@@ -196,11 +196,13 @@ setup() {
 	[ "${lines[599]}" = "# 100%  300K 1MB/s" ]
 }
 
-# Fake yad: records every call, drains a --progress window's input to
-# $FAKEYAD_PROGRESS, keeps text windows open until killed.
+# Fake yad: records every call, drains a download bar's input (--auto-close)
+# to $FAKEYAD_PROGRESS and a StatusWindow bar's to $FAKEYAD_STATUS.  The latter
+# stays open until killed.
 setup_progress_fakes() {
 	export FAKEYAD_CALLS="$BATS_TEST_TMPDIR/yad.calls"
 	export FAKEYAD_PROGRESS="$BATS_TEST_TMPDIR/yad.progress"
+	export FAKEYAD_STATUS="$BATS_TEST_TMPDIR/yad.status"
 	export FAKEYAD_PIDS="$BATS_TEST_TMPDIR/yad.pids"
 	: > "$FAKEYAD_CALLS"
 	: > "$FAKEYAD_PIDS"
@@ -209,7 +211,7 @@ setup_progress_fakes() {
 #!/bin/sh
 printf '%s\n' "$*" >>"$FAKEYAD_CALLS"
 case " $* " in
-	*" --progress "*)
+	*" --auto-close "*)
 		# FAKEYAD_CLOSE: the user closes the bar right away
 		[ -z "${FAKEYAD_CLOSE:-}" ] || exit 252
 		# FAKEYAD_FAIL: the bar dies with this status, e.g. on startup
@@ -217,6 +219,9 @@ case " $* " in
 		cat >>"$FAKEYAD_PROGRESS"; exit 0 ;;
 esac
 echo $$ >>"$FAKEYAD_PIDS"
+# FAKEYAD_STATUSCLOSE: the user closes the StatusWindow bar right away
+[ -z "${FAKEYAD_STATUSCLOSE:-}" ] || exit 252
+cat >>"$FAKEYAD_STATUS"
 while :; do sleep 0.1; done
 FAKE
 	chmod +x "$YAD"
@@ -266,8 +271,8 @@ no_window_left_open() {
 	[[ "$output" != *"--geometry"* ]]
 	grep -qx "23" "$FAKEYAD_PROGRESS"
 	grep -qx "# 23%  559.64K 2.72MB/s" "$FAKEYAD_PROGRESS"
-	# text window before and after the bar, and none left open
-	run grep -c -- "--borders=16 --text=Downloading test thing..." "$FAKEYAD_CALLS"
+	# the moving bar before and after the download's, and none left open
+	run grep -c -- "--borders=16 --progress --pulsate --text=Downloading test thing..." "$FAKEYAD_CALLS"
 	[ "$output" -eq 2 ]
 	no_window_left_open
 }
@@ -307,7 +312,7 @@ no_window_left_open() {
 
 	run StatusWindow "Downloading test thing" subshellTask "TestStatus"
 	[ "$status" -eq 0 ]
-	run ! grep -q -- "--progress" "$FAKEYAD_CALLS"
+	run ! grep -q -- "--auto-close" "$FAKEYAD_CALLS"
 	no_window_left_open
 }
 
@@ -418,6 +423,106 @@ no_window_left_open() {
 
 	run StatusWindow "Downloading test thing" progressTask "TestStatus"
 	[ "$status" -eq 4 ]
-	run ! grep -q -- "--progress" "$FAKEYAD_CALLS"
+	run ! grep -q -- "--auto-close" "$FAKEYAD_CALLS"
+	# and the moving bar was not reopened
+	run grep -c -- "--pulsate" "$FAKEYAD_CALLS"
+	[ "$output" -eq 1 ]
 	no_window_left_open
+}
+
+# StatusWindow's own bar: moving until a task reports a percentage.
+
+@test "StatusWindow: the bar keeps moving while the command runs" {
+	setup_progress_fakes
+	slowTask() { command sleep 0.5; }
+
+	run StatusWindow "Installing test thing" slowTask "TestStatus"
+	[ "$status" -eq 0 ]
+	run grep -c -- "--no-buttons --center --width=500 --fixed --borders=16 --progress --pulsate --text=Installing test thing..." "$FAKEYAD_CALLS"
+	[ "$output" -eq 1 ]
+	run ! grep -q -- "--geometry" "$FAKEYAD_CALLS"
+	# a pulsating yad bar only moves when it reads a line
+	[ "$(grep -cx "pulse" "$FAKEYAD_STATUS")" -ge 2 ]
+	no_window_left_open
+}
+
+@test "StatusWindow: keeps the status of the command" {
+	setup_progress_fakes
+	failingTask() { return 7; }
+
+	run StatusWindow "Installing test thing" failingTask "TestStatus"
+	[ "$status" -eq 7 ]
+	no_window_left_open
+}
+
+@test "statusProgress: a percentage swaps the moving bar for a percentage bar" {
+	setup_progress_fakes
+	stepTask() {
+		command sleep 0.3
+		statusProgress 25 "step 1 of 4"
+		statusProgress 50 "step 2 of 4"
+		command sleep 0.3
+	}
+
+	run StatusWindow "Installing test thing" stepTask "TestStatus"
+	[ "$status" -eq 0 ]
+	run grep -c -- "--progress --text=Installing test thing..." "$FAKEYAD_CALLS"
+	[ "$output" -eq 1 ]
+	run grep -c -- "--progress --pulsate --text=" "$FAKEYAD_CALLS"
+	[ "$output" -eq 1 ]
+	[ "$(grep -vx "pulse" "$FAKEYAD_STATUS")" = "25
+# step 1 of 4
+50
+# step 2 of 4" ]
+	no_window_left_open
+}
+
+@test "statusProgress: pulse goes back to the moving bar" {
+	setup_progress_fakes
+	# the pauses let every fake window record its call before it is replaced
+	mixedTask() {
+		command sleep 0.3
+		statusProgress 100 "downloaded"
+		command sleep 0.3
+		statusProgress pulse "extracting"
+		command sleep 0.3
+	}
+
+	run StatusWindow "Installing test thing" mixedTask "TestStatus"
+	[ "$status" -eq 0 ]
+	run grep -c -- "--progress --pulsate --text=" "$FAKEYAD_CALLS"
+	[ "$output" -eq 2 ]
+	grep -qx "# extracting" "$FAKEYAD_STATUS"
+	no_window_left_open
+}
+
+@test "statusProgress: does nothing outside a StatusWindow and in its subshells" {
+	setup_progress_fakes
+
+	run statusProgress 50 "half"
+	[ "$status" -eq 0 ]
+	[ ! -s "$FAKEYAD_CALLS" ]
+
+	subshellTask() { command sleep 0.3; ( statusProgress 50 "half" ); }
+	run StatusWindow "Installing test thing" subshellTask "TestStatus"
+	[ "$status" -eq 0 ]
+	run grep -c -- "--progress" "$FAKEYAD_CALLS"
+	[ "$output" -eq 1 ]
+	no_window_left_open
+}
+
+@test "StatusWindow: closing the bar does not stop the command" {
+	setup_progress_fakes
+	export FAKEYAD_STATUSCLOSE=1
+	closedTask() {
+		command sleep 0.3
+		statusProgress 50 "half"
+		command sleep 0.3
+		statusProgress 100 "done"
+		touch "$BATS_TEST_TMPDIR/task.done"
+	}
+
+	run StatusWindow "Installing test thing" closedTask "TestStatus"
+	[ "$status" -eq 0 ]
+	[ -f "$BATS_TEST_TMPDIR/task.done" ]
 }

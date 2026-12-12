@@ -78,50 +78,6 @@ setup() {
 	fi
 }
 
-@test "StatusWindow: shows a bar-less status window while the command runs" {
-	YAD="$BATS_TEST_TMPDIR/fakeyad"
-	cat >"$YAD" <<'EOF'
-#!/bin/sh
-printf '%s\n' "$*" >>"$FAKEYAD_CALLS"
-echo $$ >"$FAKEYAD_PID"
-# stay open like a real dialog until the caller closes us
-while :; do sleep 0.2; done
-EOF
-	chmod +x "$YAD"
-
-	export FAKEYAD_CALLS="$BATS_TEST_TMPDIR/yad.calls"
-	export FAKEYAD_PID="$BATS_TEST_TMPDIR/yad.pid"
-	: >"$FAKEYAD_CALLS"
-
-	# window geometry handling is not what this test covers
-	pollWinRes() { :; }
-	GEOM="--geometry=800x600+0+0"
-
-	local marker="$BATS_TEST_TMPDIR/statuswindow.ran"
-	local helper="$BATS_TEST_TMPDIR/slowcmd"
-	printf '#!/bin/sh\nsleep 0.4\ntouch "%s"\n' "$marker" >"$helper"
-	chmod +x "$helper"
-
-	run StatusWindow "Downloading test thing" "$helper" "TestStatus"
-
-	[ "$status" -eq 0 ]
-	[ -f "$marker" ]
-	grep -qF -- "Downloading test thing..." "$FAKEYAD_CALLS"
-	grep -q -- "--no-buttons" "$FAKEYAD_CALLS"
-	if grep -qE -- "--progress|--pulsate" "$FAKEYAD_CALLS"; then
-		return 1
-	fi
-	# sized to its content, not to the saved geometry
-	grep -q -- "--fixed" "$FAKEYAD_CALLS"
-	if grep -q -- "--geometry" "$FAKEYAD_CALLS"; then
-		return 1
-	fi
-	# the status window must be closed again once the command returned
-	if kill -0 "$(cat "$FAKEYAD_PID")" 2>/dev/null; then
-		return 1
-	fi
-}
-
 @test "loadCfg: reloading the global config keeps the wrapper" {
 	YAD="$BATS_TEST_TMPDIR/fakeyad"
 	printf '#!/bin/sh\necho "fake yad $*"\n' > "$YAD"
