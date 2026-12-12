@@ -292,6 +292,10 @@ function createShaderRepoList {
 
 	sed '/^$/d' -i "$SHADREPOLIST"
 	sed '/^#/d' -i "$SHADREPOLIST"
+
+	# the standard effects must not depend on the wiki
+	grep -qiF ";$RSSUB;" "$SHADREPOLIST" || echo "\"$GHURL/crosire/reshade-shaders\";$RSSUB;crosire;Official shader repository. Required for most shaders." >> "$SHADREPOLIST"
+	grep -qiF ";$RSSTD;" "$SHADREPOLIST" || echo "\"$GHURL/CeeJayDK/SweetFX\";SweetFX;CeeJay.dk;The original SweetFX shader collection (LumaSharpen, SMAA, FXAA, ...)." >> "$SHADREPOLIST"
 }
 
 function unblockrssub {
@@ -302,43 +306,50 @@ function unblockrssub {
 	fi
 }
 
+# Names of the shader repositories that are not blocked
+function listShaderRepos {
+	cut -d ';' -f2 "$SHADREPOLIST" | grep -vixFf "$SHADERREPOBLOCKLIST"
+}
+
+# Clone or update the shader repositories named in "$@", or without arguments
+# every one that is not blocked.  'list' prints all names, 'repos' opens the
+# dialog that blocks repositories.
 function dlShaders {
+	local SHADNAM SHADURL N=0
+	local -a WANT=()
 	createShaderRepoList
 	touch "$SHADERREPOBLOCKLIST"
 	unblockrssub
 
-	if [ -z "$1" ]; then
-		if [ "$DLSHADER" -eq 1 ]; then
-			while read -r SHADLINE; do
-				SHADURL="$(cut -d ';' -f1 <<< "$SHADLINE")"
-				SHADNAM="$(cut -d ';' -f2 <<< "$SHADLINE")"
-				if ! grep -qi "^${SHADNAM}$" "$SHADERREPOBLOCKLIST"; then
-					writelog "INFO" "${FUNCNAME[0]} - Updating $SHADNAM"
-					notiShow "$(strFix "$NOTY_DLSHADERS" "$SHADNAM")" "S"
-					gitUpdate "$(SHADSRC "$SHADNAM")" "${SHADURL//\"/}"
-				else
-					writelog "SKIP" "${FUNCNAME[0]} - Skipping $SHADNAM"
-				fi
-			done < "$SHADREPOLIST"
-			notiShow "$GUI_DONE" "S"
-		fi
-	else
-		if [ "$1" == "list" ]; then
-			while read -r SHADLINE; do
-				SHADNAM="$(cut -d ';' -f2 <<< "$SHADLINE")"
-				echo "\"${SHADNAM,,}\""
-			done < "$SHADREPOLIST" | sort
-		elif [ "$1" == "repos" ]; then
-			ShaderRepoDialog
-		else
-			SHADURL="$(grep -i ";$1;" "$SHADREPOLIST" | cut -d ';' -f1)"
-			if [ -n "$SHADURL" ]; then
-				gitUpdate "$(SHADSRC "$1")" "${SHADURL//\"/}"
-			else
-				writelog "SKIP" "${FUNCNAME[0]} - Invalid shader $1"
-			fi
-		fi
+	if [ "$1" == "list" ]; then
+		while read -r SHADLINE; do
+			SHADNAM="$(cut -d ';' -f2 <<< "$SHADLINE")"
+			echo "\"${SHADNAM,,}\""
+		done < "$SHADREPOLIST" | sort
+		return
+	elif [ "$1" == "repos" ]; then
+		ShaderRepoDialog
+		return
+	elif [ "$#" -gt 0 ]; then
+		WANT=( "$@" )
+	elif [ "$DLSHADER" -eq 1 ]; then
+		mapfile -t WANT < <(listShaderRepos)
 	fi
+
+	for SHADNAM in "${WANT[@]}"; do
+		N=$(( N + 1 ))
+		SHADURL="$(grep -iF ";${SHADNAM};" "$SHADREPOLIST" | head -n1 | cut -d ';' -f1)"
+		if [ -z "$SHADURL" ]; then
+			writelog "SKIP" "${FUNCNAME[0]} - Invalid shader $SHADNAM"
+			continue
+		fi
+		writelog "INFO" "${FUNCNAME[0]} - Updating $SHADNAM"
+		if [ "${#WANT[@]}" -gt 1 ]; then
+			statusProgress "$(( (N - 1) * 100 / ${#WANT[@]} ))" "$(strFix "$GUI_SHADERSTEP" "$N" "${#WANT[@]}" "$SHADNAM")"
+		fi
+		# only the files are used, not their history
+		gitUpdate "$(SHADSRC "$SHADNAM")" "${SHADURL//\"/}" --depth=1
+	done
 }
 
 function ShaderRepoDialog {
@@ -623,7 +634,114 @@ function enableThisGameShaderRepo {
 	fi
 }
 
+# The simple choice in front of the shader list, $1 being the preselected one.
+# Prints standard, all or custom, fails when dismissed.
+function gameShaderChoice {
+	local KEY NAME DESC
+	local -a ROWS=()
+	for KEY in standard all custom; do
+		case "$KEY" in
+			standard) NAME="$GUI_SHADERSTD" DESC="$DESC_SHADERSTD" ;;
+			all) NAME="$GUI_SHADERALL" DESC="$(strFix "$DESC_SHADERALL" "$(listShaderRepos | wc -l)")" ;;
+			custom) NAME="$GUI_SHADERCUSTOM" DESC="$DESC_SHADERCUSTOM" ;;
+		esac
+		if [ "$KEY" == "$1" ]; then
+			ROWS+=( TRUE )
+		else
+			ROWS+=( FALSE )
+		fi
+		ROWS+=( "$KEY" "<b>$(tgMarkupEscape "$NAME")</b>
+<span fgalpha='60%'>$(tgMarkupEscape "$DESC")</span>" )
+	done
+
+	"$YAD" --window-icon="$STLICON" --title="${PROGNAME}-ShaderChoice" --center --width=560 --height=380 --borders=16 "${WINDECO[@]}" \
+		--text="$(spanFont "$(strFix "$GUI_SHADERCHOICE" "$(tgMarkupEscape "$SGNAID")")" "H")
+$(tgMarkupEscape "$DESC_SHADERCHOICE")" \
+		--list --radiolist --no-headers --column=pick --column=key:HD --column=text --hide-column=2 --print-column=2 --separator="" \
+		--wrap-width=470 --wrap-cols=3 "${ROWS[@]}" --button="$BUT_CAN":1 --button="$BUT_SELECT":0 2>/dev/null
+}
+
+# The choice that matches what the game has now
+function gameShaderPreset {
+	local ENABLED
+	ENABLED="$(find "$RSDSTE" -mindepth 1 -maxdepth 1 -type f ! -name "$RSSUB" ! -name "$RSSTD" 2>/dev/null | wc -l)"
+	if [ "$ENABLED" -eq 0 ]; then
+		echo "standard"
+	elif [ "$ENABLED" -ge "$(listShaderRepos | grep -cvixF -e "$RSSUB" -e "$RSSTD")" ]; then
+		echo "all"
+	else
+		echo "custom"
+	fi
+}
+
+# Markup for a field of the repository list, which comes out of a web page
+function shaderListText {
+	local s="$1"
+	s="${s//"&lt;"/"<"}"; s="${s//"&gt;"/">"}"; s="${s//"&quot;"/\"}"; s="${s//"&#39;"/\'}"; s="${s//"&amp;"/"&"}"
+	tgMarkupEscape "$s"
+}
+
+# The shader repositories with what each one does, the game's ones checked.
+# Prints the checked names, fails when dismissed.
+function gameShaderList {
+	local SHADNAM SHADAUT SHADDES
+	# the standard ones first, the others by name
+	{
+		grep -iF -e ";$RSSUB;" -e ";$RSSTD;" "$SHADREPOLIST" | sort -t ';' -k2,2
+		grep -viF -e ";$RSSUB;" -e ";$RSSTD;" "$SHADREPOLIST" | sort -f -t ';' -k2,2
+	} | while IFS=';' read -r _ SHADNAM SHADAUT SHADDES; do
+		if grep -qixF "$SHADNAM" "$SHADERREPOBLOCKLIST"; then
+			continue
+		fi
+		if [ -f "$RSDSTE/${SHADNAM,,}" ] || [ "${SHADNAM,,}" == "$RSSUB" ]; then
+			echo TRUE
+		else
+			echo FALSE
+		fi
+		printf '%s\n' "$SHADNAM" "<b>$(shaderListText "$SHADNAM")</b>  <span fgalpha='60%'>$(shaderListText "$SHADAUT")</span>&#10;<span fgalpha='60%'>$(shaderListText "$SHADDES")</span>"
+	done | \
+	"$YAD" --f1-action="$F1ACTION" --window-icon="$STLICON" --center "${WINDECO[@]}" --title="${PROGNAME}-Shader" \
+		--text="$(spanFont "$(strFix "$GUI_SHADERLIST" "$(tgMarkupEscape "$SGNAID")")" "H")" \
+		--list --checklist --no-headers --column=pick --column=key:HD --column=text --hide-column=2 --print-column=2 --separator="" \
+		--search-column=2 --wrap-width="$(( ${WINX:-800} > 300 ? ${WINX:-800} - 120 : 180 ))" --wrap-cols=3 \
+		--button="$BUT_BACK":1 --button="$BUT_SELECT":0 "$GEOM" 2>/dev/null
+}
+
+# Download the shader repositories "$@" and give the game exactly those
+function applyGameShaders {
+	# one notification per repository would bury the desktop
+	local REPO USENOTIFIER=0
+	local -a WANT=()
+	local -A KEEP=()
+	for REPO in "$@"; do
+		if [ -n "$REPO" ] && [ "${REPO,,}" != "$RSSUB" ]; then
+			WANT+=( "${REPO,,}" )
+		fi
+	done
+	if [ "${#WANT[@]}" -gt 0 ] || [ "${1,,}" == "$RSSUB" ]; then
+		# the standard repository holds what the others build on
+		WANT=( "$RSSUB" "${WANT[@]}" )
+		StatusWindow "$GUI_DLSHADER" dlShaders "DownloadShadersStatus" "${WANT[@]}"
+	fi
+	for REPO in "${WANT[@]}"; do
+		KEEP["$REPO"]=1
+	done
+
+	while read -r REPO; do
+		if [ -n "$REPO" ] && [ -z "${KEEP[$REPO]:-}" ]; then
+			writelog "INFO" "${FUNCNAME[0]} - Disabled: $REPO" "X" "$SHADLOG"
+			disableThisGameShaderRepo "$REPO"
+		fi
+	done <<< "$(find "$RSDSTE" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' 2>/dev/null)"
+	for REPO in "${WANT[@]}"; do
+		writelog "INFO" "${FUNCNAME[0]} - Enabled: $REPO" "X" "$SHADLOG"
+		enableThisGameShaderRepo "$REPO"
+	done
+}
+
 function GameShaderDialog {
+	local PICK LIST
+	local -a SELREPOS=()
 	touch "$SHADERREPOBLOCKLIST"
 
 	setShaderDest "$1"
@@ -645,79 +763,26 @@ function GameShaderDialog {
 
 	if [ -d "$RSDST" ]; then
 		writelog "INFO" "${FUNCNAME[0]} - Opening Shader Selection Dialog for dir '$RSDST'"
-
-		SHADDLLAST="$STLSHADDIR/lastdl.txt"
-		MAXAGE=1440
-
-		if [ ! -f "$SHADDLLAST" ] || test "$(find "$SHADDLLAST" -mmin +"$MAXAGE")"; then
-			StatusWindow "$GUI_DLSHADER" "dlShaders" "DownloadShadersStatus"
-			echo "$(date) - ${FUNCNAME[0]}" > "$SHADDLLAST"
-		fi
-
+		createShaderRepoList
+		unblockrssub
+		fixShowGnAid
 		export CURWIKI="$PPW/Shader-Management"
-		TITLE="${PROGNAME}-Shader"
-		pollWinRes "$TITLE"
 
-		setShowPic
-
-		unset AVAILREPOS
-		unset SELREPOS
-		unset UNSELREPOS
-
-		# appending a ';' to the reponames to prevent cutting the wrong, similar filename
-		mapfile -d "|" -t -O "${#AVAILREPOS[@]}" AVAILREPOS <<< "$(find "$STLSHADDIR" -mindepth 1 -maxdepth 1 -not -empty -type d -printf "%p;\n")"
-
-		SELREPOS="$(while read -r repo; do REPONAME="${repo##*/}"; if [ -f "$RSDSTE/${REPONAME//;}" ]; then	echo TRUE ; echo "${REPONAME//;}"; else echo FALSE ; echo "${REPONAME//;}" ;fi ; done <<< "$(printf "%s\n" "${AVAILREPOS[@]}")" | \
-		"$YAD" --f1-action="$F1ACTION" --image "$SHOWPIC" "${YADIMGTOP[@]}" --window-icon="$STLICON" --center "${WINDECO[@]}" --list --checklist --column="$GUI_ADD" --column=Shader-Repo --separator=" " --print-column="2" \
-		--text="$(spanFont "$(strFix "$GUI_SHADERDIALOG" "${RSDST##*/}")" "H")" --title="$TITLE" "$GEOM")"
-		case $? in
-			0)  {
-					UNSELREPO=( "${AVAILREPOS[@]}" )
-
-					if [ -n "${SELREPOS[0]}" ]; then
-						writelog "INFO" "${FUNCNAME[0]} - At least one repo was enabled, so automatically enabling required repo '$RSSUB'" "X" "$SHADLOG"
-						SELREPOS=( "${SELREPOS[@]}" "$RSSUB" )
-
-						writelog "INFO" "${FUNCNAME[0]} - Activating shaders for enabled repos" "X" "$SHADLOG"
-
-						while read -r SELREPO; do
-							writelog "INFO" "${FUNCNAME[0]} - Enabled: $SELREPO" "X" "$SHADLOG"
-							unset REPDIR
-							enableThisGameShaderRepo "$SELREPO"
-							REPDIR="$STLSHADDIR/${SELREPO};"
-							UNSELREPO=( "${UNSELREPO[@]/$REPDIR}" )
-
-						done <<< "$(printf "%s\n" "${SELREPOS[@]}")"
-					fi
-
-					writelog "INFO" "${FUNCNAME[0]} - Deactivating shaders for disabled repos" "X" "$SHADLOG"
-
-					while read -r UNSEL; do
-						if [ -n "$UNSEL" ] && [ "$UNSEL" != ";" ]; then
-							unset RMREP
-							RMREP="${UNSEL//;}"
-							RMREP="${RMREP##*/}"
-							if [ "$RMREP" != "$RSSUB" ]; then
-								writelog "INFO" "${FUNCNAME[0]} - Disabled: $RMREP" "X" "$SHADLOG"
-								disableThisGameShaderRepo "$RMREP"
-							fi
-						fi
-					done <<< "$(printf "%s\n" "${UNSELREPO[@]}")"
-
-					if [ -z "${SELREPOS[0]}" ] && [ -f "$RSDSTE/$RSSUB" ]; then
-						writelog "INFO" "${FUNCNAME[0]} - No repo was enabled, so also disabling the repo '$RSSUB'" "X" "$SHADLOG"
-						disableThisGameShaderRepo "$RSSUB"
-					fi
-
-					writelog "INFO" "${FUNCNAME[0]} - Deactivating shaders for blocked repos" "X" "$SHADLOG"
-					while read -r BLOCKREP; do
-						disableThisGameShaderRepo "$BLOCKREP"
-					done < "$SHADERREPOBLOCKLIST"
-				}
-			;;
-			1)  writelog "INFO" "${FUNCNAME[0]} - Selected CANCEL"
-			;;
-		esac
+		while PICK="$(gameShaderChoice "$(gameShaderPreset)")" && [ -n "$PICK" ]; do
+			case "$PICK" in
+				standard) SELREPOS=( "$RSSUB" "$RSSTD" ) ;;
+				all) mapfile -t SELREPOS < <(listShaderRepos) ;;
+				*)
+					# here, as its background job would keep the command substitution open
+					pollWinRes "${PROGNAME}-Shader"
+					# back returns to the choice
+					LIST="$(gameShaderList)" || continue
+					mapfile -t SELREPOS <<< "$LIST"
+				;;
+			esac
+			applyGameShaders "${SELREPOS[@]}"
+			break
+		done
 	else
 		writelog "SKIP" "${FUNCNAME[0]} - Dest Dir '$SHADDESTDIR' does not exist and could not be created - skipping"
 		if [ -z "$SHADDESTDIR" ]; then
@@ -763,7 +828,10 @@ function getArch {
 }
 
 function chooseShaders {
-	if [ "$CHOOSESHADERS" -eq 1 ]; then
+	# also along with a new ReShade installation, which comes without effects
+	if [ "$CHOOSESHADERS" -eq 1 ] || { [ "$USERESHADE" -eq 1 ] && [ -n "${RSFRESH:-}" ] \
+		&& [ -z "$(find "$INSTDESTDIR/$RSSUB/enabled" -type f -print -quit 2>/dev/null)" ]; }; then
+		unset RSFRESH
 		setShadDestDir
 		writelog "INFO" "${FUNCNAME[0]} - Opening Shader Menu - shader destination path is '$SHADDESTDIR'"
 		GameShaderDialog "$SHADDESTDIR"
@@ -813,6 +881,8 @@ function installRSdll {
 			# Installing DLL for the first time
 			cp "$RESHADESRCDIR/$RSVERS/$3" "$INSTDESTDIR/$1" >/dev/null 2>/dev/null
 			writelog "INFO" "${FUNCNAME[0]} - Copied '$RESHADESRCDIR/$RSVERS/$3' to '$INSTDESTDIR/$1'"
+			# chooseShaders offers the effects along with a new installation
+			[ -f "$INSTDESTDIR/${1}_off" ] || RSFRESH=1
 		fi
 	else
 		# Check for ReShade DLL name conflicts

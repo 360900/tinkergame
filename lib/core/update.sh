@@ -5,6 +5,7 @@
 #  cross-module references are invisible to per-file analysis)
 # TinkerGame library module -- sourced by the "tinkergame" entry point. Do not execute directly.
 
+# Pull the repository in $1, or clone it from $2 first, with the clone options $3...
 function gitUpdate {
 	GITDIR="$1"
 	GITURL="$2"
@@ -21,9 +22,9 @@ function gitUpdate {
 		writelog "INFO" "${FUNCNAME[0]} - Cloning '$GITURL' in '$GITDIR'"
 
 		if [ "$ONSTEAMDECK" -eq 1 ]; then
-			LD_PRELOAD="/usr/lib/libcurl.so.4" "$GIT" clone "$GITURL" "$GITDIR" &> "$STLSHM/${FUNCNAME[0]}-SteamDeck-${GITDIR##*/}"
+			LD_PRELOAD="/usr/lib/libcurl.so.4" "$GIT" clone "${@:3}" "$GITURL" "$GITDIR" &> "$STLSHM/${FUNCNAME[0]}-SteamDeck-${GITDIR##*/}"
 		else
-			"$GIT" clone "$GITURL" "$GITDIR" &> "$STLSHM/${FUNCNAME[0]}-${GITDIR##*/}"
+			"$GIT" clone "${@:3}" "$GITURL" "$GITDIR" &> "$STLSHM/${FUNCNAME[0]}-${GITDIR##*/}"
 		fi
 	fi
 }

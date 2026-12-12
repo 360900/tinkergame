@@ -81,6 +81,8 @@ SUBADIR="$STLBACKDIR/$STUS"
 SUBADIRID="$SUBADIR/id"
 SUBADIRTI="$SUBADIR/title"
 RSSUB="reshade-shaders"
+# with RSSUB what the ReShade installer preselects
+RSSTD="sweetfx"
 WTDLDIR="$STLDLDIR/winetricks"
 DLWT="$WTDLDIR/src/winetricks"
 STLSHADDIR="$STLDLDIR/shaders"
