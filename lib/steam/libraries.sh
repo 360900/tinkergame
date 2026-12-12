@@ -309,11 +309,11 @@ function StatusWindow {
 	return "$STATUSRC"
 }
 
-# Turn wget's '--show-progress' output into yad --progress input: a percentage
-# line moves the bar, a '#' line shows size, speed and eta.  wget separates
-# updates with carriage returns, wget2 with terminal escape sequences.  Without
-# a known size wget draws '<=>' instead of a percentage: that becomes a 'pulse'
-# line, which only pulses a --pulsate bar.
+# Turn the progress output of dlFetch into yad --progress input: a percentage
+# line moves the bar, a '#' line shows size, speed and eta.  wget and curl
+# separate updates with carriage returns, wget2 with terminal escape sequences.
+# Without a known size wget draws '<=>' instead of a percentage: that becomes a
+# 'pulse' line, which only pulses a --pulsate bar.
 function dlProgressFeed {
 	local CHUNK BUF="" RC DELIMS=$'\r\n\e'
 	# the bar window may be closed before wget is done: never let that abort
@@ -340,10 +340,12 @@ function dlProgressFeed {
 	return 0
 }
 
-# Print the yad --progress input for one line of wget's progress output, and
-# nothing for anything else.
+# Print the yad --progress input for one line of wget's or curl's progress
+# output, and nothing for anything else.  curl draws '#' up to a percentage, or
+# a moving '-=O=-' without a known size.
 function dlProgressLine {
 	local PCT INFO BARRE='([0-9]{1,3})% ?\[[^]]*\](.*)' PULSERE='\[ *<=> *\](.*)'
+	local CURLRE='^[# ]*([0-9]{1,3})\.[0-9]%[[:space:]]*$' CURLPULSERE='^[# ]*[=O-][#=O -]*$'
 	if [[ "$1" =~ $PULSERE ]]; then
 		read -r -a INFO <<< "${BASH_REMATCH[1]}"
 		printf 'pulse\n# %s\n' "${INFO[*]}" 2>/dev/null
@@ -351,6 +353,10 @@ function dlProgressLine {
 		PCT="${BASH_REMATCH[1]}"
 		read -r -a INFO <<< "${BASH_REMATCH[2]}"
 		printf '%s\n# %s%%  %s\n' "$PCT" "$PCT" "${INFO[*]}" 2>/dev/null
+	elif [[ "$1" =~ $CURLRE ]]; then
+		printf '%s\n# %s%%\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[1]}" 2>/dev/null
+	elif [[ "$1" =~ $CURLPULSERE ]]; then
+		printf 'pulse\n' 2>/dev/null
 	fi
 	return 0
 }
@@ -370,15 +376,25 @@ function dlProgressBarInput {
 	return 0
 }
 
-# Swap StatusWindow's moving bar for the download's once wget reports its first
-# update: a percentage bar for a known size, a pulsating one otherwise.  Closing
-# the bar cancels the download by killing the wget whose pid is in $1, and
-# marks that file for dlProgress.
+# Swap StatusWindow's moving bar for the download's once the download reports
+# its first update: a percentage bar for a known size, a pulsating one
+# otherwise.  Closing the bar cancels the download by killing the process whose
+# pid is in $1, and marks that file for dlProgress.
 function dlProgressWindow {
-	local DLPIDFILE="$1" FIRST YADRC=0
+	local DLPIDFILE="$1" FIRST LINE YADRC=0
 	local -a STATUSBARARGS BARMODE=()
-	# no update at all (wget failed early): keep the moving bar
+	# no update at all (the download failed early): keep the moving bar
 	IFS= read -r FIRST || return 0
+	if [ -n "${STATUSWINOWN:-}" ]; then
+		# a download that is done within a moment needs no window
+		sleep 1
+		while read -r -t 0; do
+			IFS= read -r LINE || return 0
+			if [[ "$LINE" != "#"* ]]; then
+				FIRST="$LINE"
+			fi
+		done
+	fi
 	if [ "$FIRST" == "pulse" ]; then
 		BARMODE=(--pulsate)
 	fi
@@ -400,13 +416,34 @@ function dlProgressWindow {
 	return 0
 }
 
+# Download $1 to $2 with wget, or with curl for a caller that sets
+# DLTOOL=curl.  $3: draw a progress bar on stderr.
+function dlFetch {
+	if [ "${DLTOOL:-}" == "curl" ]; then
+		if [ -n "${3:-}" ]; then
+			curl -fL -# "$1" -o "$2"
+		else
+			curl -fsSL "$1" -o "$2"
+		fi
+	elif [ -n "${3:-}" ]; then
+		"$WGET" -q --show-progress --progress=bar:force:noscroll "$1" -O "$2"
+	else
+		"$WGET" -q "$1" -O "$2"
+	fi
+}
+
+# Whether dlFetch can draw a progress bar.
+function dlFetchHasProgress {
+	[ "${DLTOOL:-}" == "curl" ] || "$WGET" --help 2>/dev/null | grep -q -- "--show-progress"
+}
+
 # Download with its own bar in place of StatusWindow's moving one.  Sets
 # dlCheck's DLCANCELLED when the bar was closed.
 function dlProgress {
 	local DLSRC="$1" DLDST="$2" DLRC DLPIDFILE
 	DLPIDFILE="$(mktemp)" || return 1
 	{
-		"$WGET" -q --show-progress --progress=bar:force:noscroll "$DLSRC" -O "$DLDST" 2>&1 &
+		dlFetch "$DLSRC" "$DLDST" bar 2>&1 &
 		printf '%s\n' "$!" > "$DLPIDFILE"
 		wait "$!"
 	} | dlProgressFeed | dlProgressWindow "$DLPIDFILE"
@@ -417,7 +454,9 @@ function dlProgress {
 	rm -f -- "$DLPIDFILE"
 	# back to the moving bar for whatever the task does after the download,
 	# unless dlProgressWindow never swapped it for its own
-	kill -0 "$STATUSWINPID" 2>/dev/null || openStatusBar pulse
+	if [ -z "${STATUSWINOWN:-}" ] && ! kill -0 "$STATUSWINPID" 2>/dev/null; then
+		openStatusBar pulse
+	fi
 	return "$DLRC"
 }
 
@@ -506,24 +545,27 @@ function dlCheck {
 	if [ "$DLTITLE" != "$NON" ]; then
 		writelog "INFO" "${FUNCNAME[0]} - $DLTITLE"
 		notiShow "$(strFix "$NOTY_DLCUSTOMPROTON" "$DLDST")" "S"
-		# a download bar only inside a StatusWindow of this very shell: from a
-		# subshell the reopened moving bar would outlive the StatusWindow
-		if [ "${STATUSWINSHELL:-}" == "$BASHPID" ] && "$WGET" --help 2>/dev/null | grep -q -- "--show-progress"; then
-			writelog "INFO" "${FUNCNAME[0]} - '$WGET -q --show-progress $DLSRC -O $DLDST'"
+		writelog "INFO" "${FUNCNAME[0]} - Downloading '$DLSRC' to '$DLDST' with '${DLTOOL:-$WGET}'"
+		if [ "${STATUSWINSHELL:-}" == "$BASHPID" ] && dlFetchHasProgress; then
+			dlProgress "$DLSRC" "$DLTMP" || DLRC=$?
+		elif [ -z "${STATUSWINSHELL:-}" ] && dlFetchHasProgress; then
+			# no StatusWindow around it: the download gets a window of its own
+			local STATUSWINOWN=1 STATUSWINTITLE="${PROGNAME}-Download" STATUSWINTEXT STATUSWINPID=""
+			STATUSWINTEXT="$(strFix "$NOTY_DLCUSTOMPROTON" "${DLDST##*/}")"
 			dlProgress "$DLSRC" "$DLTMP" || DLRC=$?
 		else
-			writelog "INFO" "${FUNCNAME[0]} - '$WGET -q $DLSRC -O $DLDST'"
-			"$WGET" -q "$DLSRC" -O "$DLTMP" 2> >(grep -v "SSL_INIT" >&2) || DLRC=$?
+			# in a subshell of a StatusWindow, whose moving bar can't be swapped from here
+			dlFetch "$DLSRC" "$DLTMP" 2> >(grep -v "SSL_INIT" >&2) || DLRC=$?
 		fi
 	else
-		"$WGET" -q "$DLSRC" -O "$DLTMP" >/dev/null 2>&1 || DLRC=$?
+		dlFetch "$DLSRC" "$DLTMP" >/dev/null 2>&1 || DLRC=$?
 	fi
 	if [ "$DLRC" -ne 0 ] || [ ! -s "$DLTMP" ]; then
 		# a cancelled download is not an error, but must not be used either
 		if [ "$DLCANCELLED" -eq 1 ]; then
 			writelog "INFO" "${FUNCNAME[0]} - Download of '$DLSRC' cancelled"
 		else
-			writelog "ERROR" "${FUNCNAME[0]} - Download of '$DLSRC' failed (wget status $DLRC)"
+			writelog "ERROR" "${FUNCNAME[0]} - Download of '$DLSRC' failed (status $DLRC)"
 		fi
 		rm -f -- "$DLTMP"
 		[ "$DLRC" -ne 0 ] || DLRC=1

@@ -170,6 +170,45 @@ setup() {
 	[ "${lines[1]}" = "# 1.25M --.-KB/s" ]
 }
 
+@test "dlProgressFeed: reads curl's progress output" {
+	# captured from curl 8.24 with -#
+	run dlProgressFeed < "$TG_FIXTURES/curl-progress.txt"
+	[ "$status" -eq 0 ]
+	[ "${lines[0]}" = "0" ]
+	[ "${lines[1]}" = "# 0%" ]
+	[ "${lines[-2]}" = "100" ]
+	[ "${lines[-1]}" = "# 100%" ]
+	run ! grep -qx "pulse" <<< "$output"
+
+	# without a known size curl draws a moving pattern
+	run dlProgressFeed < "$TG_FIXTURES/curl-progress-nosize.txt"
+	[ "$status" -eq 0 ]
+	[ "${lines[0]}" = "pulse" ]
+}
+
+@test "dlCheck: DLTOOL=curl downloads with curl instead of wget" {
+	local CURLBIN="$BATS_TEST_TMPDIR/curlbin"
+	mkdir -p "$CURLBIN"
+	cat > "$CURLBIN/curl" <<'FAKE'
+#!/bin/sh
+printf '%s\n' "$*" >> "$CURL_CALLS"
+while [ "$#" -gt 0 ]; do
+	case "$1" in -o) DEST="$2"; shift 2 ;; *) shift ;; esac
+done
+printf 'from curl' > "$DEST"
+FAKE
+	chmod +x "$CURLBIN/curl"
+	export CURL_CALLS="$BATS_TEST_TMPDIR/curl.calls"
+	PATH="$CURLBIN:$PATH"
+	STATUSWINSHELL=other	# no window of its own
+
+	DLTOOL=curl run dlCheck https://example.invalid/archive "$DLCHECK_DEST" X "Test download"
+	[ "$status" -eq 0 ]
+	[ "$(cat "$DLCHECK_DEST")" = 'from curl' ]
+	grep -qx -- "-fsSL https://example.invalid/archive -o $DLCHECK_DEST.part.*" "$CURL_CALLS"
+	[ ! -s "$DLCHECK_CALLS" ]
+}
+
 @test "dlProgressFeed: updates split across reads or chunks are not lost" {
 	# an update that arrives in two parts, the second after the read timeout
 	slowProgress() {
@@ -285,7 +324,7 @@ no_window_left_open() {
 	[ "$status" -eq 8 ]
 	[ ! -e "$DLCHECK_DEST" ]
 	[ -z "$(find "$BATS_TEST_TMPDIR" -name '*.part.*' -print)" ]
-	grep -q "^ERROR dlCheck - Download of .* failed (wget status 8)" "$DLCHECK_LOG"
+	grep -q "^ERROR dlCheck - Download of .* failed (status 8)" "$DLCHECK_LOG"
 	no_window_left_open
 }
 
@@ -297,13 +336,42 @@ no_window_left_open() {
 	grep -qF -- "--text=Download &lt;Tom &amp; Jerry&gt;..." "$FAKEYAD_CALLS"
 }
 
-@test "dlCheck: no progress bar outside a StatusWindow" {
+@test "dlCheck: a short download outside a StatusWindow shows no window" {
 	setup_progress_fakes
 
 	run progressTask
 	[ "$status" -eq 0 ]
+	[ "$(cat "$DLCHECK_DEST")" = 'downloaded content' ]
 	[ ! -s "$FAKEYAD_CALLS" ]
-	run ! grep -q -- "--show-progress" "$DLCHECK_CALLS"
+}
+
+@test "dlCheck: a long download outside a StatusWindow gets a progress bar of its own" {
+	setup_progress_fakes
+	fakeProgressWget() {
+		local DEST="" I
+		if [ "$1" = --help ]; then
+			echo "       --show-progress             display the progress bar in any verbosity mode"
+			return 0
+		fi
+		while [ "$#" -gt 0 ]; do
+			case "$1" in -O) DEST="$2"; shift 2 ;; *) shift ;; esac
+		done
+		for I in 10 20 30 40 50 60 70 80; do
+			printf '/dev/null  %s%%[=>   ]  %sK  1MB/s\r' "$I" "$I" >&2
+			command sleep 0.2
+		done
+		printf '%s' 'downloaded content' > "$DEST"
+	}
+
+	run progressTask
+	[ "$status" -eq 0 ]
+	[ "$(cat "$DLCHECK_DEST")" = 'downloaded content' ]
+	# only the download's bar, named after the file, and no moving bar after it
+	[ "$(grep -c -- "--progress" "$FAKEYAD_CALLS")" -eq 1 ]
+	grep -qF -- "--progress --auto-close --text=Downloading 'download with spaces.bin'..." "$FAKEYAD_CALLS"
+	# the updates of the first moment are skipped, the rest arrive
+	run ! grep -qx "10" "$FAKEYAD_PROGRESS"
+	grep -qx "80" "$FAKEYAD_PROGRESS"
 }
 
 @test "dlCheck: no progress bar from a subshell of the StatusWindow" {
