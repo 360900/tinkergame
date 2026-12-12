@@ -547,3 +547,19 @@ sh_enabled() { ls "$GAMEDIR/reshade-shaders/enabled" | tr '\n' ' '; }
 	( set +e; CHOOSESHADERS=1; chooseShaders )
 	[ "$(grep -c dialog "$SH_CALLS")" -eq 2 ]
 }
+
+@test "chooseShaders: downloads again the enabled repositories missing from the download folder" {
+	sh_setup
+	CHOOSESHADERS=0 INSTDESTDIR="$GAMEDIR"
+	StatusWindow() { "$2" "${@:4}"; }
+	( set +e; dlShaders reshade-shaders sweetfx )
+	mkdir -p "$GAMEDIR/reshade-shaders/enabled"
+	: > "$GAMEDIR/reshade-shaders/enabled/reshade-shaders"; : > "$GAMEDIR/reshade-shaders/enabled/sweetfx"
+	rm -rf "$STLSHADDIR/sweetfx"
+	: > "$SH_CALLS"
+	( set +e; chooseShaders )
+	[ "$(grep ^clone "$SH_CALLS")" = "clone sweetfx https://example.invalid/SweetFX --depth=1" ]
+	: > "$SH_CALLS"
+	( set +e; chooseShaders; DLSHADER=0; rm -rf "$STLSHADDIR/sweetfx"; chooseShaders )
+	run ! grep -q ^clone "$SH_CALLS"
+}

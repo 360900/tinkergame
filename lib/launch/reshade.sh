@@ -835,6 +835,25 @@ function chooseShaders {
 		setShadDestDir
 		writelog "INFO" "${FUNCNAME[0]} - Opening Shader Menu - shader destination path is '$SHADDESTDIR'"
 		GameShaderDialog "$SHADDESTDIR"
+	elif [ "$USERESHADE" -eq 1 ] && [ "$DLSHADER" -eq 1 ]; then
+		setShadDestDir
+		restoreGameShaders
+	fi
+}
+
+# Download again the repositories the game has enabled that are gone from the
+# download folder, which its links point into
+function restoreGameShaders {
+	local REPO
+	local -a GONE=()
+	while read -r REPO; do
+		if [ -n "$REPO" ] && [ ! -d "$(SHADSRC "$REPO")" ]; then
+			GONE+=( "$REPO" )
+		fi
+	done <<< "$(find "$SHADDESTDIR/$RSSUB/enabled" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' 2>/dev/null)"
+	if [ "${#GONE[@]}" -gt 0 ]; then
+		writelog "INFO" "${FUNCNAME[0]} - Downloading the missing enabled shader repositories: ${GONE[*]}"
+		StatusWindow "$GUI_DLSHADER" dlShaders "DownloadShadersStatus" "${GONE[@]}"
 	fi
 }
 
