@@ -445,7 +445,9 @@ no_window_left_open() {
 	DLCHECK_FIXTURE="$TG_FIXTURES/wget-show-progress-nosize.txt"
 	run StatusWindow "Downloading test thing" progressTask "TestStatus"
 	[ "$status" -eq 0 ]
-	[ "$(head -n 1 "$FAKEYAD_PROGRESS")" = "pulse" ]
+	# a blank text replaces the bar's "0 %"
+	[ "$(head -n 2 "$FAKEYAD_PROGRESS")" = "# 
+pulse" ]
 }
 
 @test "dlCheck: a percentage progress bar never gets a pulse line" {
@@ -538,7 +540,9 @@ no_window_left_open() {
 	[ "$output" -eq 1 ]
 	run grep -c -- "--progress --pulsate --text=" "$FAKEYAD_CALLS"
 	[ "$output" -eq 1 ]
-	[ "$(grep -vx "pulse" "$FAKEYAD_STATUS")" = "25
+	# the moving bar gets a blank text instead of its "0 %"
+	[ "$(grep -vx "pulse" "$FAKEYAD_STATUS")" = "# 
+25
 # step 1 of 4
 50
 # step 2 of 4" ]

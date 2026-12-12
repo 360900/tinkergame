@@ -233,8 +233,9 @@ function openStatusBar {
 	STATUSWINPID="$!"
 	STATUSWINMODE="$1"
 	if [ "$1" == "pulse" ]; then
-		# a pulsating yad bar only moves when it reads a line
-		( while printf 'pulse\n'; do sleep 0.1; done ) >&"$STATUSWINFD" 2>/dev/null &
+		# a pulsating yad bar only moves when it reads a line, and says "0 %"
+		# until it gets a text
+		( printf '# \n'; while printf 'pulse\n'; do sleep 0.1; done ) 1>&"$STATUSWINFD" 2>/dev/null &
 		STATUSWINTICK="$!"
 	fi
 }
@@ -276,7 +277,7 @@ function statusProgress {
 			printf '%s\n' "$1"
 		fi
 		printf '# %s\n' "${2:-}"
-	) >&"$STATUSWINFD" 2>/dev/null || :
+	) 1>&"$STATUSWINFD" 2>/dev/null || :
 }
 
 function StatusWindow {
@@ -367,10 +368,12 @@ function dlProgressLine {
 function dlProgressBarInput {
 	local FIRST="$1"
 	shift
-	printf '%s\n' "$FIRST"
 	if [[ " $* " == *" --pulsate "* ]]; then
+		# instead of the bar's "0 %"
+		printf '# \n%s\n' "$FIRST"
 		cat
 	else
+		printf '%s\n' "$FIRST"
 		grep --line-buffered -vx "pulse"
 	fi
 	return 0
