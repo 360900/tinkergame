@@ -487,7 +487,7 @@ function startHMM {
 	echo "Starting HedgeModManager"
 	notiShow "$( strFix "$NOTY_HMMSTART" "$HMMVER" )" "X"
 
-	WINEDEBUG="-all" WINEPREFIX="$HMMPFX" "$HMMWINE" "$HMMEXE" "$HMMARGS" 2>&1 | tee "$STLSHM/${FUNCNAME[0]}.log"
+	WINEDEBUG="-all" WINEPREFIX="$HMMPFX" "$HMMWINE" "$HMMEXE" ${HMMARGS:+"$HMMARGS"} 2>&1 | tee "$STLSHM/${FUNCNAME[0]}.log"
 }
 
 # This will only remove the HMM Wineprefix and download executable files -- It will not remove any installed Winetricks or mods

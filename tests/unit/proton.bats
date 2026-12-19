@@ -81,6 +81,17 @@ setup() {
 	[ -z "$(getProtonDisplayName "$tooldir/proton")" ]
 }
 
+@test "getProtPathFromCSV: an exact name wins over a longer name with the same prefix" {
+	local c="$BATS_TEST_TMPDIR/compat"
+	mkdir -p "$c/p1" "$c/p10" "$BATS_TEST_TMPDIR/shm"
+	touch "$c/p1/proton" "$c/p10/proton"
+	touch -d '-2 min' "$c"
+	export PROTONCSV="$BATS_TEST_TMPDIR/shm/ProtonCSV.txt"
+	printf '%s\n' "proton-tkg_wow;$c/p10/proton" "proton-tkg;$c/p1/proton" >"$PROTONCSV"
+	[ "$(getProtPathFromCSV proton-tkg)" = "$c/p1/proton" ]
+	[ "$(getProtPathFromCSV proton-tkg_wow)" = "$c/p10/proton" ]
+}
+
 # needNewProton with two installed versions, the game's missing one and a yad
 # stub that prints $STUB_PICK (quoted like yad with --quoted-output) and exits $STUB_RC
 pick_setup() {
@@ -95,8 +106,13 @@ pick_setup() {
 		exit "${STUB_RC:-0}"
 	STUB
 	chmod +x "$YAD"
-	ProtonCSV=("GE-Proton10-26;/p/ge/proton" "proton-9.0-4;/p/9/proton")
-	PROTONCSV="$BATS_TEST_TMPDIR/ProtonCSV.txt"
+	# real files, older than the list: a list naming missing Protons is rebuilt
+	local c="$BATS_TEST_TMPDIR/p"
+	mkdir -p "$c/ge" "$c/9" "$BATS_TEST_TMPDIR/shm"
+	touch "$c/ge/proton" "$c/9/proton"
+	touch -d '-2 min' "$c"
+	ProtonCSV=("GE-Proton10-26;$c/ge/proton" "proton-9.0-4;$c/9/proton")
+	PROTONCSV="$BATS_TEST_TMPDIR/shm/ProtonCSV.txt"
 	printf '%s\n' "${ProtonCSV[@]}" >"$PROTONCSV"
 	getAvailableProtonVersions() { :; }
 	pollWinRes() { :; }
@@ -108,7 +124,7 @@ pick_setup() {
 	pick_setup
 	export STUB_PICK="GE-Proton10-26"
 	needNewProton
-	[ "$(cat "$BATS_TEST_TMPDIR/picked")" = "/p/ge/proton" ]
+	[ "$(cat "$BATS_TEST_TMPDIR/picked")" = "$BATS_TEST_TMPDIR/p/ge/proton" ]
 	grep -qF "GE-Proton10-26!proton-9.0-4" "$YADLOG"
 	[ -z "$(grep -F "none" "$YADLOG")" ]
 }

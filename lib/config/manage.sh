@@ -420,7 +420,7 @@ function updateConfigEntry {
 					# escape AFTER the STLCFGDIR substitution so the sed branches below
 					# persist the placeholder exactly like the append branch does
 					ESCAPED_CFGVALUE="$( printf "%s\n" "$CFGVALUE" | sed 's/\\/\\\\/g' )"
-					if [ "$(grep -c "#${CFGCAT}=" "$CFGFILE")" -eq 1 ]; then
+					if [ "$(grep -c "^${CFGCAT}=" "$CFGFILE")" -eq 0 ] && [ "$(grep -c "#${CFGCAT}=" "$CFGFILE")" -eq 1 ]; then
 						writelog "INFO" "${FUNCNAME[0]} - Option '$CFGCAT' commented out in config '${CFGFILE##*/}' - activating it with the new value '$CFGVALUE'"
 						sed -i "/^#${CFGCAT}=/c$CFGCAT=\"$ESCAPED_CFGVALUE\"" "$CFGFILE"
 					elif [ "$(grep -c "^${CFGCAT}=" "$CFGFILE")" -eq 0 ]; then
@@ -431,6 +431,9 @@ function updateConfigEntry {
 						sed -i "/^${CFGCAT}=/c$CFGCAT=\"$ESCAPED_CFGVALUE\"" "$CFGFILE"
 					fi
 					rm -f "$FUPDATE"
+					# keep the in-memory value in sync with the file, otherwise changing
+					# a value back to its previous one in the same session is never saved
+					printf -v "$CFGCAT" '%s' "${CFGVALUE//STLCFGDIR/$STLCFGDIR}"
 				fi
 			fi
 		fi

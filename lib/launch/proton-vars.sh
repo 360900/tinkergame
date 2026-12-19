@@ -13,7 +13,14 @@ function getProtPathFromCSV {
 	fi
 
 	if [ -f "$PROTONCSV" ]; then
-		grep "^$1" "$PROTONCSV" | sort -nr | head -n1 | cut -d ';' -f2
+		# an exact name match wins: a prefix match alone picks e.g. 'proton-tkg_wow' for 'proton-tkg'
+		local EXACTPROT
+		EXACTPROT="$(awk -F ';' -v n="$1" '{ gsub(/"/, "") } $1 == n { print $2; exit }' "$PROTONCSV")"
+		if [ -n "$EXACTPROT" ]; then
+			echo "$EXACTPROT"
+		else
+			grep "^$1" "$PROTONCSV" | sort -nr | head -n1 | cut -d ';' -f2
+		fi
 	fi
 }
 
@@ -141,11 +148,11 @@ function needNewProton {
 		--field="$GUI_NEEDNEWPROTON2":CB "$PROTYADLIST" \
 		--title="$TITLE" "$GEOM")" || PICKPROTON=""
 
-		if [ -n "$PICKPROTON" ]; then
-			writelog "INFO" "${FUNCNAME[0]} - Selected Proton Version $PICKPROTON"
+		if [ -n "$PICKPROTON" ] && [ -f "$(getProtPathFromCSV "$PICKPROTON")" ]; then
+			writelog "INFO" "${FUNCNAME[0]} - Selected Proton Version '$PICKPROTON'"
 			setNewProtVars "$(getProtPathFromCSV "$PICKPROTON")"
 		else
-			writelog "INFO" "${FUNCNAME[0]} - No Proton Version was selected - using the newest official one"
+			writelog "INFO" "${FUNCNAME[0]} - No valid Proton Version '$PICKPROTON' was selected - using the newest official one"
 			setNOP
 		fi
 	fi
