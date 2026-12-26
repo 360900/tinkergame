@@ -136,3 +136,16 @@ pick_setup() {
 	[ "$(cat "$BATS_TEST_TMPDIR/picked")" = "nop" ]
 	[ "$(grep -c . "$YADLOG")" -eq 1 ]
 }
+
+@test "redirectSCDP: an existing redirected prefix is kept" {
+	local cd="$BATS_TEST_TMPDIR/compatdata"
+	mkdir -p "$cd/tinkergame/42-proton-9.0-4"
+	ln -s "$cd/tinkergame/42-proton-9.0-4" "$cd/42"
+	echo "10.1000-201" >"$cd/42/version"
+	export PROTONCSV="$BATS_TEST_TMPDIR/ProtonCSV.txt"
+	printf '%s\n' "proton-9.0-4;/x/proton" "GE-Proton10-9;/y/proton" >"$PROTONCSV"
+	STEAM_COMPAT_DATA_PATH="$cd/42" REDIRCOMPDATA="single-proton" ONLYPROTMAJORREDIRECT=0
+	USEPROTON="GE-Proton10-9" AID=42 USENOTIFIER=0 ISGAME=2 USEWINE=0
+	( set +e; redirectSCDP )
+	[ "$(readlink "$cd/42")" = "$cd/tinkergame/42-proton-9.0-4" ]
+}

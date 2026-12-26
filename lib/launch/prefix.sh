@@ -305,7 +305,8 @@ function redirectSCDP {
 		VERSPROTMAJOR="$( printf '%s' "${USEPROTON}" | sed -e 's/-\(rc\|beta\)[0-9]\+$//' \
 															-e 's/-[0-9A-Za-z_]\+$//' )"
 		# Above first removes -beta# and -rc# from Proton names. Then turns the Proton name from "proton-8.0-3c" to "proton-8.0"
-		VERSFIX="$([ -n "$VERSPROTMAJOR" ] && grep -F "${VERSPROTMAJOR}" "$PROTONCSV" | cut -d ';' -f1 | sort -nr | head -n1)"
+		# names existing redirect folders: changing it leaves their saves behind
+		VERSFIX="$(cut -d ';' -f1 "$PROTONCSV" | sort -nr | head -n1)"
 
 		if [ "${ONLYPROTMAJORREDIRECT}" -eq 1 ]; then  # Only create redirect folders for major Proton version bumps, such as GE-Proton7 -> GE-Proton8, or Proton 7.0 -> Proton 8.0 (IGNORING minor fix versions)
 			DESTPROT1="${VERSPROTMAJOR//proton-}"
