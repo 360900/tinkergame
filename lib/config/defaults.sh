@@ -62,8 +62,8 @@ function setDefaultCfgValues {
 		if [ -z "$USEGLOBALWINEDPI" ]; then		USEGLOBALWINEDPI="0"; fi
 		if [ -z "$GLOBALWINEDPI" ]; then		GLOBALWINEDPI="$DEFWINEDPI"; fi
 		if [ -z "$AUTOLASTPROTON" ]; then		AUTOLASTPROTON="1"; fi
-		if [ -z "$STRACEDIR" ]; then		STRACEDIR="$LOGDIR"; fi
 		if [ -z "$LOGDIR" ]; then		LOGDIR="$DEFLOGDIR"; fi
+		if [ -z "$STRACEDIR" ]; then		STRACEDIR="$LOGDIR"; fi
 		if [ -z "$LOGLEVEL" ]; then		LOGLEVEL="2"; fi
 		if [ -z "$RESETLOG" ]; then		RESETLOG="1"; fi
 		if [ -z "$STLEDITOR" ]; then		STLEDITOR="$(command -v "geany")"; fi

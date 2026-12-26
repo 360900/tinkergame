@@ -34,7 +34,13 @@ function saveMenuEntries {
 			else
 				writelog "SKIP" "${FUNCNAME[0]} - No valid configfile determined for VAR='$VAR' WRITEVAL='$WRITEVAL' - this is an error!"
 			fi
-			VALUNQ="${VAL//\'/}"
+			# undo yad's shell quoting: 'a'\''b' -> a'b (removing every quote broke paths like "Baldur's Gate 3")
+			if [[ "$VAL" == \'*\' ]]; then
+				VALUNQ="${VAL:1:${#VAL}-2}"
+				VALUNQ="${VALUNQ//"'\\''"/"'"}"
+			else
+				VALUNQ="${VAL//\'/}"
+			fi
 			WRITEVAL="${VALUNQ/# -/-}"
 
 			if [ -n "$VAR" ] && [ -z "$WRITEVAL" ] && [ -n "$SAVECFG" ]; then
@@ -601,8 +607,8 @@ function openTrayIcon {
 				fi
 
 				if [ -n "$GAMEWINDOW" ]; then
-					writelog "INFO" "${FUNCNAME[0]} - TrayIcon: picked '$PICKWINDOWNAME'"
-					"$PROGCMD" game vr "$PICKWINDOWNAME" "$AID" "s"
+					writelog "INFO" "${FUNCNAME[0]} - TrayIcon: picked '$GAMEWINDOW'"
+					"$PROGCMD" game vr "$GAMEWINDOW" "$AID" "s"
 				else
 					writelog "SKIP" "${FUNCNAME[0]} - TrayIcon: Didn't find a game window name to open in vr"
 				fi

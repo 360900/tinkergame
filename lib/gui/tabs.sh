@@ -175,7 +175,17 @@ function tgNotebookLaunch {
 	TGNBRC=0
 	wait "$TGNBPID" || TGNBRC=$?
 
-	# the notebook closes the plugs on exit (SIGUSR2); kill stragglers and reap
+	# the notebook tells the plugs to print their values while closing: give
+	# them up to 3s to finish writing before killing stragglers, or a tab's
+	# values are cut off and the save is lost
+	for _ in $(seq 30); do
+		TGNBALIVE=0
+		for TGNBPIDV in "${TGNBPIDS[@]}"; do
+			kill -0 "$TGNBPIDV" 2>/dev/null && TGNBALIVE=1
+		done
+		[ "$TGNBALIVE" -eq 0 ] && break
+		sleep 0.1
+	done
 	for TGNBPIDV in "${TGNBPIDS[@]}"; do
 		kill "$TGNBPIDV" 2>/dev/null || true
 	done
@@ -278,13 +288,32 @@ function openTabbedMenu {
 	fi
 
 	# concatenate the per-tab outputs in tab order - aligns 1:1 with the
-	# category-chunked template lines for saveMenuEntries()
+	# category-chunked template lines for saveMenuEntries().
+	# yad ends every form output with one extra empty line (harmless at the end
+	# of a single form, but in the middle of the concatenation it shifted every
+	# following value onto the next setting) - drop it. Field values are always
+	# quoted (--quoted-output), so a real value is never a bare empty line.
+	# If a tab still does not print exactly one line per field, nothing is saved:
+	# a misaligned save writes values into the wrong settings.
 	: > "$MKCFG"
+	TGTABBAD=0
 	TGTABN=1
 	while [ "$TGTABN" -le "${#TGTABCATS[@]}" ]; do
-		cat "${ARGMENU}-tab-out-$TGTABN" >> "$MKCFG" 2>/dev/null || true
+		TGTABOUT="$(sed '${/^$/d}' "${ARGMENU}-tab-out-$TGTABN" 2>/dev/null)"
+		TGTABWANT="$(grep -c '' "${ARGMENU}-tab-$TGTABN")"
+		TGTABGOT="$(grep -c '' <<< "$TGTABOUT")"
+		[ -n "$TGTABOUT" ] || TGTABGOT=0
+		if [ "$TGTABGOT" -ne "$TGTABWANT" ]; then
+			TGTABBAD=1
+		fi
+		[ -z "$TGTABOUT" ] || printf '%s\n' "$TGTABOUT" >> "$MKCFG"
 		TGTABN=$((TGTABN + 1))
 	done
+
+	if [ "$TGTABBAD" -eq 1 ] && [ -s "$MKCFG" ]; then
+		writelog "ERROR" "${FUNCNAME[0]} - a tab returned a different number of values than it has fields - not saving anything to avoid writing values into the wrong settings"
+		: > "$MKCFG"
+	fi
 
 	writelog "INFO" "${FUNCNAME[0]} - Notebook menu closed with '$TGTABRC'"
 	return "$TGTABRC"

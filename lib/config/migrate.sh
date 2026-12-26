@@ -32,9 +32,9 @@ function migrateCfgOption {
 
 			if grep -q "^STLDXVKCFG" "$STLGAMECFG" && ! grep -q "^USE_STLDXVKCFG=\"1\"" "$STLGAMECFG"; then
 				if [ -f "$STLDXVKCFG" ]; then
-					if [ "$(wc -l < "$STLDXVKCFG")" -eq 1 ] && grep "^NOTE" "$STLDXVKCFG"; then
+					if [ "$(wc -l < "$STLDXVKCFG")" -eq 1 ] && grep -q "^NOTE" "$STLDXVKCFG"; then
 						writelog "INFO" "${FUNCNAME[0]} - Empty placeholder config '$STLDXVKCFG' found - not enabling USE_STLDXVKCFG automatically"
-					elif [ "$(wc -l < "$STLDXVKCFG")" -gt 1 ] || { [ "$(wc -l < "$STLDXVKCFG")" -eq 1 ] && ! grep "^NOTE" "$STLDXVKCFG"; }; then
+					elif [ "$(wc -l < "$STLDXVKCFG")" -gt 1 ] || { [ "$(wc -l < "$STLDXVKCFG")" -eq 1 ] && ! grep -q "^NOTE" "$STLDXVKCFG"; }; then
 						mkProjDir "$STLTEMPDIR"
 						DXVKMIGLIST="$STLTEMPDIR/dxvkcfg.txt"
 						touch "$DXVKMIGLIST"
@@ -45,7 +45,7 @@ function migrateCfgOption {
 							touch "$FUPDATE"
 							USE_STLDXVKCFG=1
 							updateConfigEntry "USE_STLDXVKCFG" "$USE_STLDXVKCFG" "$STLGAMECFG"
-							echo "$AID" > "$DXVKMIGLIST"
+							echo "$AID" >> "$DXVKMIGLIST"
 						fi
 					else
 						writelog "INFO" "${FUNCNAME[0]} - Unknown constellation - shouldn't happen"
@@ -78,6 +78,10 @@ function migrateCfgOption {
 			touch "$FUPDATE"
 			writelog "INFO" "${FUNCNAME[0]} - Automatically updating variable CHECKCOLLECTIONS from old variable CHECKCATEGORIES"
 			updateConfigEntry "CHECKCOLLECTIONS" "$CHECKCOLLECTIONS" "$STLGAMECFG"
+			# migrate only once, or CHECKCOLLECTIONS can never be turned off again
+			CHECKCATEGORIES=0
+			touch "$FUPDATE"
+			updateConfigEntry "CHECKCATEGORIES" "$CHECKCATEGORIES" "$STLGAMECFG"
 		fi
 
 		# ReShade changes -- Combine USERESHADE and RESHADE_INSTALL into one option (ensure USERESHADE matches whatever value INSTALL_RESHADE had now that they are equivalent)

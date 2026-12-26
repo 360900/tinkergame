@@ -1091,7 +1091,7 @@ function openMenu {
 
 	mkCfgTemp "${FUNCNAME[0]}"
 
-	if [ "$LOADCFG" == "$STLGAMECFG" ] ; then
+	if [ "$ARGLOADCFG" == "$STLGAMECFG" ] ; then
 		setShowPic
 	fi
 

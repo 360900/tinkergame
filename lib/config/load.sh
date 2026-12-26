@@ -20,10 +20,15 @@ function loadCfg {
 		fi
 
 		while read -r line; do
-			if [ -n "$line" ]; then
-				EXPORTLINE="${line//\"/}"
-				EXPORTLINE="${EXPORTLINE//STLCFGDIR/$STLCFGDIR}"
-				export "${EXPORTLINE?}"
+			if [ -n "$line" ] && [[ "$line" == *=* ]]; then
+				# strip only the surrounding quotes: quotes inside a value are part of it
+				LOADKEY="${line%%=*}"
+				LOADVAL="${line#*=}"
+				if [[ "$LOADVAL" == \"*\" ]]; then
+					LOADVAL="${LOADVAL#\"}"
+					LOADVAL="${LOADVAL%\"}"
+				fi
+				export "$LOADKEY=${LOADVAL//STLCFGDIR/$STLCFGDIR}"
 			fi
 		done <<< "$(grep -v "^#\|^$" "$CFGFILE")"
 		# keep the X11 yad wrapper (see prepareGUI) that the global config's YAD replaced

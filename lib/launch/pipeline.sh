@@ -850,7 +850,7 @@ function fixProtonVersionMismatch {
 			else
 				# If no Proton replacement, fall back to first Proton version in ProtonCSV
 				# Not ideal but a user might've uninstalled Proton Experimental, and we can't assume what versions of Proton they will have except that they'll have *some* version
-				FALLBACKPROTON="$( head -1 "$PROTONCSV" )"
+				FALLBACKPROTON="$( head -1 "$PROTONCSV" | cut -d ';' -f1 | tr -d '"' )"
 				writelog "INFO" "${FUNCNAME[0]} - No potential replacement for Proton Experimental found, falling back to first Proton version in ProtonCSV ('$FALLBACKPROTON')"
 				switchProton "$FALLBACKPROTON"
 			fi
@@ -908,7 +908,6 @@ function fixProtonVersionMismatch {
 				writelog "INFO" "${FUNCNAME[0]} - Automatically updating USEPROTON to '$USEPROTON' in '$2'"
 				touch "$FUPDATE"
 				updateConfigEntry "USEPROTON" "$USEPROTON" "$2"
-				setInternalProtonVars
 			fi
 		fi
 	fi
@@ -1051,7 +1050,7 @@ function findConty {
 		updateConty
 		export RUNCONTY="$CONTYDLDIR/$CONTY"
 	elif [ -x "$(command -v "$CONTY")" ]; then
-		writelog "INFO" "${FUNCNAME[0]} - Using Conty in 'PATH' '$("$WHICH" "$CONTY")'"
+		writelog "INFO" "${FUNCNAME[0]} - Using Conty in 'PATH' '$(command -v "$CONTY")'"
 		RUNCONTY="$(command -v "$CONTY")"
 		export RUNCONTY
 	else

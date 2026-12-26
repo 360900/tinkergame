@@ -187,11 +187,29 @@ function prettyPrintProtonArr {
 	done
 }
 
+# The Proton list cache is stale when a listed Proton is gone, or a folder holding Proton
+# versions (compatibilitytools.d, steamapps/common) changed after the cache was written.
+function protonCSVStale {
+	local p d
+	while IFS=';' read -r _ p; do
+		p="${p//\"/}"
+		if [ -n "$p" ] && [ ! -e "$p" ]; then return 0; fi
+	done < "$1"
+	while read -r d; do
+		if [ -d "$d" ] && [ "$d" -nt "$1" ]; then return 0; fi
+	done <<< "$(printf '%s\n' "$STEAMCOMPATOOLS" "$SYSSTEAMCOMPATOOLS"; cut -d ';' -f2 "$1" | tr -d '"' | xargs -r -d '\n' -n1 dirname | xargs -r -d '\n' -n1 dirname | sort -u)"
+	return 1
+}
+
 function delEmptyFile {
 	if [ -f "$1" ]; then
 		if [ "$(wc -l < "$1")" -le 1 ]; then
 			writelog "INFO" "${FUNCNAME[0]} - Removing empty file '$1'"
 			rm "$1" 2>/dev/null
+		elif [ "$1" == "$PROTONCSV" ] && protonCSVStale "$1"; then
+			writelog "INFO" "${FUNCNAME[0]} - Proton list '$1' is outdated - rebuilding it"
+			rm "$1" 2>/dev/null
+			unset ProtonCSV
 		fi
 	fi
 }
