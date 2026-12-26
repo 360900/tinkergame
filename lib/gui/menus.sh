@@ -1093,6 +1093,7 @@ function openMenu {
 
 	if [ "$ARGLOADCFG" == "$STLGAMECFG" ] ; then
 		setShowPic
+		ARGPIC="$SHOWPIC"
 	fi
 
 	loadCfg "$ARGLOADCFG" X

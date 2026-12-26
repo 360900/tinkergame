@@ -275,3 +275,13 @@ STUB
 	( set +e; saveMenuEntries "$m" )
 	grep -qx "GAMEARGS=\"/games/Baldur's Gate 3\"" "$STLGAMECFG"
 }
+
+@test "openMenu: the game menu gets the game picture on the first open" {
+	resetAID() { :; }; createGameCfg() { :; }; setGN() { :; }; createDropdownLists() { :; }
+	mkCfgTemp() { :; }; loadCfg() { :; }; pollWinRes() { :; }; clickInfo() { :; }
+	setShowPic() { SHOWPIC="game.jpg"; }
+	openTabbedMenu() { echo "pic:$4"; return 252; }
+	STLGAMECFG="$BATS_TEST_TMPDIR/game.conf" SHOWPIC=""
+	run openMenu 42 "none" "$STLGAMECFG" 0 "$TGMENU" "Game" "$SHOWPIC" "EMPTY" "EMPTY" "Title" "MENU_GAME"
+	[[ "$output" == *"pic:game.jpg"* ]]
+}
