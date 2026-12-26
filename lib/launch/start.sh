@@ -172,7 +172,7 @@ function startGame {
 # Shellcheck doesn't like the sed commands here and wants parameter expansion, but I'm not sure that these sed actions are possible with it.
 # The Shellcheck wiki says more complex sed examples can be ignored, so we ignore it
 function gameScopeArgs {  # This implementation could be VASTLY improved!
-	ARGSTRING="$1"
+	ARGSTRING="${1//\"/}"
 	unset GAMESCOPEARGSARR
 
 	# Even if no args are given we always have to end GameScope commands with '--'
@@ -265,7 +265,7 @@ function gameArgs {
 
 	# finally add the own custom command line arguments
 	if [ "$1" != "$NON" ]; then
-		mapfile -d " " -t -O "${#GAMEARGSARR[@]}" GAMEARGSARR < <(printf '%s' "$ARGSTRING")
+		splitArgs GAMEARGSARR "$ARGSTRING"
 	fi
 
 	if [ "${#GAMEARGSARR[@]}" -ge 1 ]; then

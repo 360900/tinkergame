@@ -167,3 +167,33 @@ EOF
 	[ "$(cleanDropDown "fsr" "none!linear!fsr!nis")" = "fsr!none!linear!nis" ]
 	[ "$(cleanDropDown "" "a!!b")" = "!a!b" ]
 }
+
+@test "splitArgs: quoted spaces stay together, quotes are removed" {
+	local out=(-first)
+	splitArgs out '--opt="a b"  -name='"'Foo Bar'"' -dx11 ""'
+	[ "${#out[@]}" -eq 5 ]
+	[ "${out[1]}" = "--opt=a b" ]
+	[ "${out[2]}" = "-name=Foo Bar" ]
+	[ "${out[3]}" = "-dx11" ]
+	[ -z "${out[4]}" ]
+}
+
+@test "splitArgs: backslashes and unpaired quotes are literal" {
+	local out=()
+	splitArgs out '-p="C:\My Games\" -n=Baldur'"'"'s -x'
+	[ "${#out[@]}" -eq 3 ]
+	[ "${out[0]}" = '-p=C:\My Games\' ]
+	[ "${out[1]}" = "-n=Baldur's" ]
+	[ "${out[2]}" = "-x" ]
+}
+
+@test "gameArgs: quotes loaded from the game config reach the game as arguments" {
+	NON="none" SORTGARGS=0 ORGCMDARGS=(-org)
+	printf '%s\n' 'GAMEARGS="--opt="a b" -name="Foo""' >"$BATS_TEST_TMPDIR/game.conf"
+	loadCfg "$BATS_TEST_TMPDIR/game.conf"
+	gameArgs "$GAMEARGS"
+	[ "${#GAMEARGSARR[@]}" -eq 3 ]
+	[ "${GAMEARGSARR[0]}" = "-org" ]
+	[ "${GAMEARGSARR[1]}" = "--opt=a b" ]
+	[ "${GAMEARGSARR[2]}" = "-name=Foo" ]
+}

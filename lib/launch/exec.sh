@@ -43,6 +43,9 @@ function extProtonRun {
 	else
 		if [ -z "$PROGARGS" ] || [ "$PROGARGS" == "$NON" ]; then
 			RUNPROGARGS=""
+		elif [[ "$PROGARGS" == *[\"\']* ]]; then
+			RUNPROGARGS=()
+			splitArgs RUNPROGARGS "$PROGARGS"
 		else
 			mapfile -d " " -t -O "${#TMP_RUNPROGARGS[@]}" TMP_RUNPROGARGS < <( printf "%q" "$PROGARGS" )
 

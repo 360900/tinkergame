@@ -21,7 +21,7 @@ function notiShow {
 		if [ -n "$USENOTIFIER" ] && [ "$USENOTIFIER" -eq 1 ] && { [ -z "$2" ] || { [ -n "$2" ] && [ "$2" != "S" ]; };} || { [ -n "$2" ] && [ "$2" == "X" ]; }; then
 			if [ -x "$(command -v "$NOTY")" ]; then
 				if [ -z "${NOTYARGSARR[0]}" ]; then
-					mapfile -d " " -t -O "${#NOTYARGSARR[@]}" NOTYARGSARR < <(printf '%s' "$NOTYARGS")
+					splitArgs NOTYARGSARR "$NOTYARGS"
 				fi
 				"$NOTY" "${NOTYARGSARR[@]}" "$1"
 			else

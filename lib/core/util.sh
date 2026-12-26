@@ -129,3 +129,27 @@ function tgWaitForFile {
 
 	return 0
 }
+
+# append the arguments in $2 to the array named $1, keeping quoted spaces together.
+# Backslashes (Windows paths) and unpaired quotes are literal
+function splitArgs {
+	local -n SPLITOUT="$1"
+	local REST="$2" WORD="" INWORD=0 CH
+	while [ -n "$REST" ]; do
+		CH="${REST:0:1}"
+		REST="${REST:1}"
+		if [[ "$CH" == [[:space:]] ]]; then
+			if [ "$INWORD" -eq 1 ]; then SPLITOUT+=("$WORD"); fi
+			WORD="" INWORD=0
+			continue
+		fi
+		INWORD=1
+		if [[ "$CH" == [\"\'] && "$REST" == *"$CH"* ]]; then
+			WORD+="${REST%%"$CH"*}"
+			REST="${REST#*"$CH"}"
+		else
+			WORD+="$CH"
+		fi
+	done
+	if [ "$INWORD" -eq 1 ]; then SPLITOUT+=("$WORD"); fi
+}

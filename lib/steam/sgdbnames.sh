@@ -503,7 +503,8 @@ function tgSgdbNotifyUndecided {
 		return 0
 	fi
 
-	mapfile -d " " -t TGSN_NARGS < <(printf '%s' "$NOTYARGS")
+	TGSN_NARGS=()
+	splitArgs TGSN_NARGS "$NOTYARGS"
 
 	# '-A' implies '--wait': notify-send stays alive until the notification is
 	# acted on or dismissed. Detached, so the (oneshot) caller can finish now --

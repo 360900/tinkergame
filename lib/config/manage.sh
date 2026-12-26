@@ -515,7 +515,7 @@ function stracerun {
 	writelog "INFO" "${FUNCNAME[0]} - Starting stracerun"
 	waitForGamePid
 	writelog "INFO" "${FUNCNAME[0]} - $STRACE -p $(GAMEPID) $STRACEOPTS -o $STRACEDIR/$AID.log"
-	mapfile -d " " -t -O "${#RUNSTRACEOPTS[@]}" RUNSTRACEOPTS < <(printf '%s' "$STRACEOPTS")
+	splitArgs RUNSTRACEOPTS "$STRACEOPTS"
 	"$STRACE" -p "$(GAMEPID)" "${RUNSTRACEOPTS[@]}" -o "$STRACEDIR/$AID.log"
 }
 
@@ -544,7 +544,7 @@ function netrun {
 				writelog "INFO" "${FUNCNAME[0]} - Removing old $NETMONDIR/$AID-$NETMON.log"
 				rm "$NETMONDIR/$AID-$NETMON.log"
 			fi
-			mapfile -d " " -t -O "${#RUNNETOPTS[@]}" RUNNETOPTS < <(printf '%s' "$NETOPTS")
+			splitArgs RUNNETOPTS "$NETOPTS"
 			"$NETMON" "${RUNNETOPTS[@]}" | grep "wineserver" | grep -v "localhost\|0.0.0.0" >> "$NETMONDIR/$AID-$NETMON.log"
 		else
 			writelog "SKIP" "${FUNCNAME[0]} - $NETMON dest directory $NETMONDIR still does not exist - skipping"

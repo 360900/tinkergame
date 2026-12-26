@@ -23,7 +23,7 @@ function StandaloneProtonGame {
 				if [ -z "$SAPARGS" ]; then
 					RUNSAPARGS=""
 				else
-					mapfile -d " " -t -O "${#RUNSAPARGS[@]}" RUNSAPARGS < <(printf '%s' "$SAPARGS")
+					splitArgs RUNSAPARGS "$SAPARGS"
 				fi
 
 				writelog "INFO" "${FUNCNAME[0]} - Starting '$SAPEXE' with '$SAPPROTON' with STEAM_COMPAT_DATA_PATH '$SAP_COMPAT_DATA_PATH'"
@@ -439,7 +439,7 @@ function commandlineOneTimeRun {
 				if [ -z "$OTARGS" ]; then  # Set the custom arguments for executable
 					RUNOTARGS=""
 				else
-					mapfile -d " " -t -O "${#RUNOTARGS[@]}" RUNOTARGS < <(printf '%s' "$OTARGS")
+					splitArgs RUNOTARGS "$OTARGS"
 					writelog "INFO" "${FUNCNAME[0]} - Passing arguments to One-Time Run executable '${OTRUNARGS[*]}'"
 				fi
 
@@ -1083,7 +1083,7 @@ function launchCustomProg {
 				RUNCUSTOMCMD_ARGS=""
 			else
 				writelog "INFO" "${FUNCNAME[0]} - Starting the custom program '$CUSTOMCMD' with args: '$CUSTOMCMD_ARGS'"
-				mapfile -d " " -t -O "${#RUNCUSTOMCMD_ARGS[@]}" RUNCUSTOMCMD_ARGS < <(printf '%s' "$CUSTOMCMD_ARGS")
+				splitArgs RUNCUSTOMCMD_ARGS "$CUSTOMCMD_ARGS"
 			fi
 
 			# Custom program args to preceed executable (e.g. /usr/bin/gamemode /usr/bin/gamescope -- ./game.sh)
