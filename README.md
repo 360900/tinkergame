@@ -98,6 +98,16 @@ switcheroo-control and enable its service when needed. To enable the service
 yourself: `sudo systemctl enable --now switcheroo-control`. cardwire, which
 replaces switcheroo-control on Bazzite, works too.
 
+For a native tray icon, install PyGObject and libayatana-appindicator. Without
+them the tray icon opens a window instead of a menu:
+
+| Distribution | Packages |
+| --- | --- |
+| Arch | `python-gobject libayatana-appindicator` |
+| Fedora | `python3-gobject libayatana-appindicator-gtk3` |
+| Debian/Ubuntu | `python3-gi gir1.2-ayatanaappindicator3-0.1` |
+| openSUSE | `python3-gobject-Gdk typelib-1_0-AyatanaAppIndicator3-0_1` |
+
 Some features need extra tools, such as `xdotool` for X11 window automation
 or `bsdtar` for Mod Organizer 2. See the
 [optional dependencies](https://github.com/360900/tinkergame/wiki/Installation#optional-dependencies).

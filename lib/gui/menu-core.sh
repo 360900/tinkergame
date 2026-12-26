@@ -557,6 +557,25 @@ function TrayIconExports {
 }
 #ENDIEX
 
+# write the script that opens the tray actions ([label function]...) as a window
+function writeTrayWindow {
+	local FIELDS=()
+	while [ "$#" -ge 2 ]; do
+		FIELDS+=(--field="$1":FBTN "bash -c 'kill \$YAD_PID; $2'")
+		shift 2
+	done
+	if yadSupportsOption "--close-on-unfocus"; then
+		FIELDS+=(--no-buttons --close-on-unfocus)
+	else
+		FIELDS+=(--button="$BUT_EXIT":0)
+	fi
+	{
+		echo "#!/usr/bin/env bash"
+		printf '%q ' "$YAD" --title="$PROGNAME" --window-icon="$STLICON" --center --on-top "${WINDECO[@]}" --form "${FIELDS[@]}"
+	} > "$TRAYWINDOW"
+	chmod +x "$TRAYWINDOW"
+}
+
 function openTrayIcon {
 	setShadDestDir
 
@@ -656,21 +675,32 @@ function openTrayIcon {
 
 			TrayIconExports
 
-			# actually open the actual trayIcon
-			GDK_BACKEND=x11 "$YAD" --image="$STLICON" --notification --item-separator=","\
-			--menu="$TRAY_KILLSWITCH,bash -c killProtonGame \
-			|$TRAY_PAUSE,bash -c PauseGame \
-			|$TRAY_SHADER,bash -c TrayShaderMenu \
-			|$TRAY_VR,bash -c TrayVR \
-			|$TRAY_PICKWINDOW,bash -c TrayPickWin \
-			|$TRAY_SRC,bash -c TraySRC \
-			|$TRAY_UWT,bash -c TrayUWT \
-			|$TRAY_LCS,bash -c TrayLCS \
-			|$GUI_GAFI,bash -c TrayGameFiles \
-			|$TRAY_UPL,bash -c TrayProtonList \
-			|$FBUT_GUISET_MO,bash -c TrayMO2 \
-			|$TRAY_OPENISSUE,bash -c TrayOpenIssue" \
-			--text="$TRAY_TOOLTIP" >/dev/null 2>/dev/null &
+			local TRAYENTRIES=(
+				"$TRAY_KILLSWITCH" killProtonGame
+				"$TRAY_PAUSE" PauseGame
+				"$TRAY_SHADER" TrayShaderMenu
+				"$TRAY_VR" TrayVR
+				"$TRAY_PICKWINDOW" TrayPickWin
+				"$TRAY_SRC" TraySRC
+				"$TRAY_UWT" TrayUWT
+				"$TRAY_LCS" TrayLCS
+				"$GUI_GAFI" TrayGameFiles
+				"$TRAY_UPL" TrayProtonList
+				"$FBUT_GUISET_MO" TrayMO2
+				"$TRAY_OPENISSUE" TrayOpenIssue
+			)
+			local TRAYPY="$GLOBALMISCDIR/tinkergame-tray.py"
+
+			# x11: the indicator falls back to an X11 icon on desktops without native ones
+			if GDK_BACKEND=x11 python3 "$TRAYPY" >/dev/null 2>&1; then
+				GDK_BACKEND=x11 python3 "$TRAYPY" "$STLICON" "$PROGNAME" "${TRAYENTRIES[@]}" >/dev/null 2>&1 &
+			else
+				writelog "INFO" "${FUNCNAME[0]} - PyGObject or libayatana-appindicator is missing - using the yad icon, which opens a window"
+				writeTrayWindow "${TRAYENTRIES[@]}"
+				# core events: KDE forwards clicks to other icons as fake input, which asks for a permission
+				GDK_BACKEND=x11 GDK_CORE_DEVICE_EVENTS=1 "$YAD" --image="$STLICON" --notification --no-middle \
+				--command="$TRAYWINDOW" --text="$TRAY_TOOLTIP" >/dev/null 2>/dev/null &
+			fi
 			YADTRAYPID="$!"
 		fi
 	fi

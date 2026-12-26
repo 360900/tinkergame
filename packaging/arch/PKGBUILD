@@ -9,6 +9,8 @@ depends=('bash' 'curl' 'git' 'jq' 'tar' 'unzip' 'wget' 'xxd' 'xorg-xprop' 'xorg-
 optdepends=('libarchive: install Mod Organizer 2 (or 7zip)'
             'mako-render: MAKO frame generation and scaling'
             'lib32-mako-render: MAKO frame generation for 32-bit games'
+            'python-gobject: native tray icon (with libayatana-appindicator)'
+            'libayatana-appindicator: native tray icon (with python-gobject)'
             'protontricks: install Windows components with the Proton version of the game'
             'xdotool: window automation (toggle windows, game window picking, IGCS, UUU patch, side-by-side VR, tray pause)')
 # pkgver uses dots for the pre-release stage (Arch forbids dashes); the git tag keeps them
