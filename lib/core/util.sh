@@ -58,14 +58,29 @@ function getDefaultProton {
 	if [ -n "$INPROTV" ]; then
 		echo "$INPROTV"
 	else
-		# prefer Proton Experimental, fall back to the newest official Proton
-		createProtonList
-		DEFEXPPROT="$(printProtonArr | grep -i "^experimental" | head -n1 | cut -d ';' -f1)"
-		if [ -n "$DEFEXPPROT" ]; then
-			echo "$DEFEXPPROT"
-		else
-			getNOP "v"
-		fi
+		getNewestProton
+	fi
+}
+
+# Proton Experimental, else the newest official Proton, else any installed one
+function getNewestProton {
+	local PROT
+	createProtonList
+	if [ -f "$PROTONCSV" ]; then
+		PROT="$(grep -i -m1 "^experimental" "$PROTONCSV")"
+		[ -n "$PROT" ] || PROT="$(grep "^proton-[0-9]" "$PROTONCSV" | sort -V | tail -n1)"
+		[ -n "$PROT" ] || PROT="$(sort -V "$PROTONCSV" | tail -n1)"
+		echo "${PROT%%;*}"
+	fi
+}
+
+# set the loaded USEPROTON to the version PROTNEWEST stands for, the config keeps PROTNEWEST
+function resolveUseProton {
+	local PROT
+	if [ "$USEPROTON" == "$PROTNEWEST" ]; then
+		PROT="$(getNewestProton)"
+		writelog "INFO" "${FUNCNAME[0]} - '$PROTNEWEST' is '$PROT'"
+		[ -z "$PROT" ] || USEPROTON="$PROT"
 	fi
 }
 

@@ -239,7 +239,7 @@ tab_keys() {
 	local play
 	play="$(plug_of 1)"
 	[[ "$play" == *'--form --separator=\n'* ]]
-	[[ "$play" == *'--field=PROTON!Pick the Proton version.:CB Proton Experimental!GE-Proton11-12'* ]]
+	[[ "$play" == *'--field=PROTON!Pick the Proton version.:CB Proton Experimental!Newest installed!GE-Proton11-12'* ]]
 	[[ "$play" == *'--field=ARGS!:  '* ]]
 	[[ "$play" == *'--field=FPS LIMIT!:CBE none!30!60'* ]]
 	[ "$(grep -o -- ':SW ' <<< "$play" | wc -l)" -eq 4 ]

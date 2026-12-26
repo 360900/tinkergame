@@ -33,6 +33,7 @@ function prepareProton {
 			fi
 
 			if [ "$HAVEINPROTON" -eq 0 ]; then
+				resolveUseProton
 				if [ -n "$USEPROTON" ] && [ ! -f "$(getProtPathFromCSV "$USEPROTON")" ]; then
 					fixProtonVersionMismatch "USEPROTON" "$STLGAMECFG"
 				fi
@@ -240,11 +241,10 @@ function initFirstProton {
 		FIRSTUSEPROTON="${FUP1//\"}"
 
 		if [ -z "$FIRSTUSEPROTON" ]; then
-			writelog "INFO" "${FUNCNAME[0]} - No Proton version available in template yet - searching for one"
-			FIRSTUSEPROTON="$(getDefaultProton)"
+			FIRSTUSEPROTON="$PROTNEWEST"
 			touch "$FUPDATE"
-			updateConfigEntry "USEPROTON" "$USEPROTON" "$STLDEFGAMECFG"
-			writelog "INFO" "${FUNCNAME[0]} - Updated 'USEPROTON' in '$STLDEFGAMECFG' to '$USEPROTON'"
+			updateConfigEntry "USEPROTON" "$FIRSTUSEPROTON" "$STLDEFGAMECFG"
+			writelog "INFO" "${FUNCNAME[0]} - Updated 'USEPROTON' in '$STLDEFGAMECFG' to '$FIRSTUSEPROTON'"
 		fi
 		if [ ! -f "$(getProtPathFromCSV "$FIRSTUSEPROTON")" ]; then
 			USEPROTON="$FIRSTUSEPROTON"
@@ -362,7 +362,7 @@ function autoBumpGE {
 }
 
 function autoBumpProton {
-	if [ "$AUTOBUMPPROTON" -eq 1 ] && grep -v -q -E "^GE|-GE|cachyos-" <<< "$USEPROTON" && [ "$ISGAME" -eq 2 ]; then
+	if [ "$AUTOBUMPPROTON" -eq 1 ] && [ "$USEPROTON" != "$PROTNEWEST" ] && grep -v -q -E "^GE|-GE|cachyos-" <<< "$USEPROTON" && [ "$ISGAME" -eq 2 ]; then
 		writelog "INFO" "${FUNCNAME[0]} - Current Proton version is $USEPROTON"
 		NEWESTPROTON="$(cut -d ';' -f1 "$PROTONCSV" | grep -v -E "^GE|-GE|cachyos-" | sort -V | tail -n1)"
 		if [ "$NEWESTPROTON" == "$USEPROTON" ]; then
@@ -484,6 +484,7 @@ function prepareLaunch {
 	checkTgUpdateOnce
 
 	if [ "$ISGAME" -eq 2 ] && [ "$HAVEINPROTON" -eq 0 ]; then
+		resolveUseProton
 		FIRSTGAMEUSEPROTON="$USEPROTON"
 		writelog "INFO" "${FUNCNAME[0]} - Initial Proton version from the game config: '$FIRSTGAMEUSEPROTON'"
 		if [ -n "$USEPROTON" ] && [ ! -f "$(getProtPathFromCSV "$USEPROTON")" ]; then

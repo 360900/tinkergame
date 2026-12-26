@@ -163,3 +163,64 @@ pick_setup() {
 	grep -q "^p-here;" "$PROTONCSV"
 	! grep -q "p-gone" "$PROTONCSV" || false
 }
+
+# three official Protons, a GE build and optionally Experimental
+newest_setup() {
+	local d="$BATS_TEST_TMPDIR/common" v
+	export PROTONCSV="$BATS_TEST_TMPDIR/ProtonCSV.txt"
+	for v in proton-9.0-4 proton-11.0-3-x86_64 proton-10.0-4b GE-Proton11-19 "$@"; do
+		mkdir -p "$d/$v"
+		touch "$d/$v/proton"
+	done
+	touch -d '-2 min' "$d"
+	for v in proton-9.0-4 proton-11.0-3-x86_64 proton-10.0-4b GE-Proton11-19 "$@"; do
+		echo "$v;$d/$v/proton"
+	done >"$PROTONCSV"
+}
+
+@test "Newest installed: Proton Experimental wins" {
+	newest_setup experimental-11.0-20261209
+	[ "$(getNewestProton)" = "experimental-11.0-20261209" ]
+	[ "$(getProtPathFromCSV "$PROTNEWEST")" = "$BATS_TEST_TMPDIR/common/experimental-11.0-20261209/proton" ]
+}
+
+@test "Newest installed: else the newest official Proton, by version" {
+	newest_setup
+	[ "$(getNewestProton)" = "proton-11.0-3-x86_64" ]
+	mapfile -t ProtonCSV <"$PROTONCSV"
+	[ "$(getNOP v)" = "proton-11.0-3-x86_64" ]
+}
+
+@test "Newest installed: any Proton when there is no official one" {
+	newest_setup
+	sed -i '/^proton-/d' "$PROTONCSV"
+	echo "GE-Proton11-9;$BATS_TEST_TMPDIR/common/GE-Proton11-19/proton" >>"$PROTONCSV"
+	[ "$(getNewestProton)" = "GE-Proton11-19" ]
+}
+
+@test "Newest installed: resolved for the launch, kept in the config, a pinned version stays" {
+	newest_setup
+	STLGAMECFG="$BATS_TEST_TMPDIR/game.conf"
+	echo "USEPROTON=\"$PROTNEWEST\"" >"$STLGAMECFG"
+	ISGAME=2 USEWINE=0 EARLYUSEWINE=0 HAVEINPROTON=0 FIRSTGAMEUSEPROTON="" USEWINEDEBUGPROTON=0 STLWINEDLLOVERRIDES=""
+	setNewProtVars() { echo "$1" >"$BATS_TEST_TMPDIR/path"; }
+	loadCfg "$STLGAMECFG" || true
+	prepareProton
+	[ "$USEPROTON" = "proton-11.0-3-x86_64" ]
+	[ "$(cat "$BATS_TEST_TMPDIR/path")" = "$BATS_TEST_TMPDIR/common/proton-11.0-3-x86_64/proton" ]
+	grep -qx "USEPROTON=\"$PROTNEWEST\"" "$STLGAMECFG"
+
+	USEPROTON="proton-9.0-4"
+	resolveUseProton
+	[ "$USEPROTON" = "proton-9.0-4" ]
+}
+
+@test "Newest installed: the default, and not touched by the official Proton update" {
+	unset USEPROTON
+	setDefaultCfgValues default_template || true
+	[ "$USEPROTON" = "$PROTNEWEST" ]
+	newest_setup
+	ISGAME=2 AUTOBUMPPROTON=1
+	autoBumpProton
+	[ "$USEPROTON" = "$PROTNEWEST" ]
+}

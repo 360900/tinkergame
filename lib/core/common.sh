@@ -172,6 +172,8 @@ F1ACTION="bash -c OpenWiki"
 F1ACTIONCG="bash -c setColGui"
 BTS="backup-timestamp"
 DUMMYBIN="echo"
+# USEPROTON value that is resolved at each launch, see getNewestProton
+PROTNEWEST="Newest installed"
 STLAIDSIZE="12"
 INFLATPAK=0
 WDIB="wine-discord-ipc-bridge"

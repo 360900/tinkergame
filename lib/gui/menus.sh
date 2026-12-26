@@ -630,7 +630,7 @@ function setMainMenuContent {
 		declare -ga "MM_ROWKEYS_$MMT=()" "MM_ROWTEXT_$MMT=()" "MM_ROWTIP_$MMT=()"
 	done
 
-	mmAddData USEPROTON CB "$GUI_MM_PROTON" "$TT_MM_PROTON" "$(cleanDropDown "${USEPROTON/#-/ -}" "$PROTYADLIST")"
+	mmAddData USEPROTON CB "$GUI_MM_PROTON" "$TT_MM_PROTON" "$(cleanDropDown "${USEPROTON/#-/ -}" "$PROTNEWEST!$PROTYADLIST")"
 	mmAddData GAMEARGS "" "$GUI_MM_ARGS" "$TT_MM_ARGS" "$MMARGS"
 	mmAddData DXVK_FPSLIMIT CBE "$GUI_MM_FPSLIMIT" "$TT_MM_FPSLIMIT" "$(cleanDropDown "${DXVK_FPSLIMIT/#-/ -}" "none!30!60!75!90!120!144!165!240")"
 	mmAddData USEMANGOHUD "$MMBOOL" "$GUI_MM_FPSCOUNTER" "$TT_MM_FPSCOUNTER" "${USEMANGOHUD:-0}"

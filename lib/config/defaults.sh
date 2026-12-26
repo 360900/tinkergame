@@ -197,7 +197,7 @@ function setDefaultCfgValues {
 		if [ -z "$IGNORECOMPATSLR" ]; then		IGNORECOMPATSLR="0"; fi
 		if [ -z "$USEREAP" ]; then		USEREAP="1"; fi
 		if [ -z "$FORCEREAP" ]; then		FORCEREAP="0"; fi
-		if [ -z "$USEPROTON" ]; then		USEPROTON="$(getDefaultProton)"; fi
+		if [ -z "$USEPROTON" ]; then		USEPROTON="$PROTNEWEST"; fi
 		if [ -z "$REDIRCOMPDATA" ]; then		REDIRCOMPDATA="disabled"; fi
 		if [ -z "$REDIRSTEAMUSER" ]; then		REDIRSTEAMUSER="disabled"; fi
 		if [ -z "$ONLYPROTMAJORREDIRECT" ]; then		ONLYPROTMAJORREDIRECT="0"; fi

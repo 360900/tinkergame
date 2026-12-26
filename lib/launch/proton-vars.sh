@@ -6,6 +6,10 @@
 # TinkerGame library module -- sourced by the "tinkergame" entry point. Do not execute directly.
 
 function getProtPathFromCSV {
+	if [ "$1" == "$PROTNEWEST" ]; then
+		set -- "$(getNewestProton)"
+		[ -n "$1" ] || return 0
+	fi
 	delEmptyFile "$PROTONCSV"
 	if [ ! -f "$PROTONCSV" ]; then
 		writelog "INFO" "${FUNCNAME[0]} - Creating '$PROTONCSV'"
@@ -108,7 +112,7 @@ function setNewProtVars {
 # in case you wonder NOP='Newest Official Proton'
 function getNOP {
 	createProtonList
-	NEWESTPROTRAW="$(printProtonArr | grep "^proton-[0-9]." | sort -nr | head -n1)"
+	NEWESTPROTRAW="$(printProtonArr | grep "^proton-[0-9]." | sort -V | tail -n1)"
 
 	if [ "$1" == "p" ]; then
 		cut -d ';' -f2 <<< "$NEWESTPROTRAW"

@@ -443,6 +443,9 @@ function findEarlyProt {
 		fi
 
 		createProtonList
+		if [ "$CONFPROT" == "$PROTNEWEST" ]; then
+			CONFPROT="$(getNewestProton)"
+		fi
 
 		if [ -f "$PROTONCSV" ]; then
 			writelog "INFO" "${FUNCNAME[0]} - Searching '$CONFPROT' in '$PROTONCSV'" "X" "$FEPLOG"
