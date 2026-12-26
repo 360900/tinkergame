@@ -197,9 +197,12 @@ TPL
 }
 
 @test "tabs: a tab with the wrong number of values saves nothing" {
+	notiShow() { echo "noti:$1"; }
+	NOTY_NOTSAVED="not saved"
 	STUB_PLUG_EXTRA=1 STUB_PLUGS=3 STUB_YAD_RC=6 run openTabbedMenu 0 "$TGMENU" "TestMenu" "$STLICON" "EMPTY" "1" "Test Title" "none" "MENU_GAME"
 	[ "$status" -eq 6 ]
 	[ ! -s "$MKCFG" ]
+	[[ "$output" == *"noti:not saved"* ]]
 }
 
 @test "tabs: fallback when disabled via USETABBEDMENU=0" {

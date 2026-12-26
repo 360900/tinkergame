@@ -1429,6 +1429,7 @@ TT_MM_EDITOR="Öffnet die Konfigurationsdateien von TinkerGame in einem Textedit
 GUI_CHECKTGUPDATE="Über neue Versionen informieren"
 DESC_CHECKTGUPDATE="Bei jedem Start auf GitHub nach einer neueren TinkerGame-Version suchen"
 NOTY_TGUPDATE="XXX YYY ist erschienen. Bitte aktualisieren, um die neuesten Korrekturen und Funktionen zu erhalten."
+NOTY_NOTSAVED="Die Einstellungen wurden nicht gespeichert. Details stehen im Protokoll."
 GUI_TGUPDATE="XXX YYY ist erschienen. Bitte aktualisieren."
 GUI_TGUPDATEHOW="Was ist neu"
 GUI_TGUPDATECMD="Die Aktualisierung führt aus:"

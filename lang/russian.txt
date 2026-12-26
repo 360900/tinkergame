@@ -1427,6 +1427,7 @@ TT_MM_EDITOR="Открыть файлы настроек TinkerGame в текс�
 GUI_CHECKTGUPDATE="Сообщать о новых версиях"
 DESC_CHECKTGUPDATE="При каждом запуске проверять на GitHub наличие новой версии TinkerGame"
 NOTY_TGUPDATE="Вышел XXX YYY. Обновитесь, чтобы получить последние исправления и функции."
+NOTY_NOTSAVED="Настройки не сохранены. Подробности смотрите в журнале."
 GUI_TGUPDATE="Вышел XXX YYY. Обновитесь."
 GUI_TGUPDATEHOW="Что нового"
 GUI_TGUPDATECMD="Обновление выполнит:"

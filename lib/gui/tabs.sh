@@ -310,9 +310,13 @@ function openTabbedMenu {
 		TGTABN=$((TGTABN + 1))
 	done
 
-	if [ "$TGTABBAD" -eq 1 ] && [ -s "$MKCFG" ]; then
+	if [ "$TGTABBAD" -eq 1 ]; then
 		writelog "ERROR" "${FUNCNAME[0]} - a tab returned a different number of values than it has fields - not saving anything to avoid writing values into the wrong settings"
 		: > "$MKCFG"
+		# the save buttons
+		if [ "$TGTABRC" -eq 6 ] || [ "$TGTABRC" -eq 8 ]; then
+			notiShow "$NOTY_NOTSAVED" "X"
+		fi
 	fi
 
 	writelog "INFO" "${FUNCNAME[0]} - Notebook menu closed with '$TGTABRC'"
