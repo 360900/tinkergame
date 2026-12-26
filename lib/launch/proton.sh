@@ -336,8 +336,12 @@ function getAvailableProtonVersions {
 						if grep -q ";" <<< "$PROTLINE"; then
 							PROTBIN="$(cut -d ';' -f2 <<< "$PROTLINE")"
 							PROTVERS="$(cut -d ';' -f1 <<< "$PROTLINE")"
-							writelog "INFO" "${FUNCNAME[0]} - Adding '$PROTVERS' to the list"
-							fillProtonCSV "$PROTVERS"
+							if [ -f "${PROTBIN//\"/}" ]; then
+								writelog "INFO" "${FUNCNAME[0]} - Adding '$PROTVERS' to the list"
+								fillProtonCSV "$PROTVERS"
+							else
+								writelog "SKIP" "${FUNCNAME[0]} - '$PROTBIN' not found - skipping '$PROTVERS'"
+							fi
 						elif [ -f "$PROTLINE" ]; then
 							writelog "INFO" "${FUNCNAME[0]} - File '$PROTLINE' exists - adding it to the list"
 							PROTBIN="$PROTLINE"

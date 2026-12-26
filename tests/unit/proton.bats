@@ -149,3 +149,17 @@ pick_setup() {
 	( set +e; redirectSCDP )
 	[ "$(readlink "$cd/42")" = "$cd/tinkergame/42-proton-9.0-4" ]
 }
+
+@test "getAvailableProtonVersions: a listed Proton that is gone is not added" {
+	local c="$BATS_TEST_TMPDIR/custom"
+	mkdir -p "$c/here" "$c/gone"
+	touch "$c/here/proton"
+	STEAMCOMPATOOLS="$c/none" SYSSTEAMCOMPATOOLS="$c/none" DEFSTEAMAPPSCOMMON="$c/none" CUSTPROTEXTDIR="$c"
+	STEAM_EXTRA_COMPAT_TOOLS_PATHS="" CFGVDF="$c/none" LFVDF="$c/none" ISGAME=1 USEWINE=0
+	CUSTOMPROTONLIST="$BATS_TEST_TMPDIR/protonlist.txt"
+	export PROTONCSV="$BATS_TEST_TMPDIR/ProtonCSV.txt"
+	printf '%s\n' "p-here;$c/here/proton" "p-gone;$c/gone/proton" >"$CUSTOMPROTONLIST"
+	( set +e; unset ProtonCSV; getAvailableProtonVersions up X )
+	grep -q "^p-here;" "$PROTONCSV"
+	! grep -q "p-gone" "$PROTONCSV" || false
+}
