@@ -687,7 +687,7 @@ function gameShaderList {
 	local SHADNAM SHADAUT SHADDES
 	# the standard ones first, the others by name
 	{
-		grep -iF -e ";$RSSUB;" -e ";$RSSTD;" "$SHADREPOLIST" | sort -t ';' -k2,2
+		grep -iF -e ";$RSSUB;" -e ";$RSSTD;" "$SHADREPOLIST" | sort -f -t ';' -k2,2
 		grep -viF -e ";$RSSUB;" -e ";$RSSTD;" "$SHADREPOLIST" | sort -f -t ';' -k2,2
 	} | while IFS=';' read -r _ SHADNAM SHADAUT SHADDES; do
 		if grep -qixF "$SHADNAM" "$SHADERREPOBLOCKLIST"; then
